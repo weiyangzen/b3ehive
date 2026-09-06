@@ -1,453 +1,523 @@
 ---
 name: execution-cron-builder
-description: Build or repair a blueprint-driven execution cron for a repository using one authoritative blueprint, a daily todo snapshot, an isolated automation clone, bounded agent-runner batches for Codex, Claude Code, opencode, OpenClaw, or Hermes, validation gates, checkpoint commits, and cleanup-on-complete. Use when a repo should continuously implement a blueprint, when an execution cron needs to be added to a new repository, or when an existing blueprint-execution cron needs boundary/gate fixes.
+description: Build or repair repository-agnostic, blueprint-driven execution crons with same-name Gantt Kanban monitoring, isolated agent workers, durable handoff, validation gates, explicit worker lifecycle, request accounting, and cleanup. When Codex is selected, each admitted worker generation uses one independent interactive Codex TUI process in its own task-local tmux server with a private CODEX_HOME and exactly one submitted `/goal`; the repository blueprint chooses bounded terminal executions or a persistent goal pool whose dead workers are replenished to an exact target. Codex app-server, `codex exec`, shared daemons, and no-tmux workers are forbidden. Use for continuous blueprint execution or for repairing execution-controller boundaries, transport, concurrency, replenishment, request storms, integration, monitoring, or cleanup.
 ---
 
 # Execution Cron Builder
 
-## Overview
+Build the controller from the current repository's evidence. Do not reuse a
+generated controller or policy snapshot from another project.
 
-Build a repository-local execution cron that wakes on a schedule, clones or syncs isolated automation repos, reads exactly one blueprint, keeps a dependency DAG for open checklist items, runs bounded agent-runner batches, validates real implementation, checkpoints commits, and removes its own cron when the blueprint is truly complete.
-Default gate posture is strict: no mock completion, and no upper-layer completion while finer layers remain open.
-Default commit posture is code-first: never commit cron/private artifacts, never commit tests from automation batches, and keep docs commits less than or equal to code commits per batch.
-Default orchestration posture is split-lane DAG aware: tmux workers claim implementation work in DAG/topological order up to the user-requested max concurrency, while the main session integrates, validates, and closes work strictly in DAG dependency order with conflict and completion gates enforced.
+## Non-Negotiable Invariants
 
-## Dual-Cursor Checklist State Protocol
+1. Exactly one repository file is the authoritative blueprint and checklist.
+2. Checklist state is `[ ]` not done, `[_]` worker self-tested, or `[x]` Master
+   accepted. Workers never edit authoritative checkboxes and never write `[x]`.
+3. Every claim owns an isolated task root and immutable claim identity.
+4. Codex transport for every admitted worker generation is exactly
+   task-local tmux + interactive Codex TUI + one submitted and authenticated
+   `/goal` + private writable `CODEX_HOME`. The frozen repository specification
+   explicitly selects `bounded` or `persistent_pool`; logical/service identity
+   implies a live goal only when that specification defines a one-to-one
+   persistent worker mapping.
+5. Codex app-server, app-server JSON-RPC, `codex exec`, shared Codex daemons,
+   shared tmux servers, shared writable Codex state, and no-tmux Codex workers
+   are hard failures. There is no fallback.
+6. Goal authentication, a running model turn, an outbound request start, and
+   an in-flight API request are distinct states with distinct counters. Every
+   submission requires an atomic request lease before Enter; no scheduler,
+   watchdog, cron, or goal continuation may bypass it.
+7. Lifecycle is not inferred. In `bounded` mode a result/handoff terminalizes
+   the goal and transport. In `persistent_pool` mode the authenticated goal is
+   the long-running worker: it remains live until explicit stop or liveness
+   failure, and the controller replaces a dead generation without exceeding the
+   desired or hard worker cap. Authorized goal continuation is counted work,
+   never an untracked request or an excuse to create an extra worker.
+8. A parent execution does not hide child-agent or subagent concurrency. Unless
+   the repository-local specification explicitly admits nested agents, they are
+   forbidden. If admitted, every child has an independent execution identity,
+   transport, turn, request lease, outstanding-request slot, terminal result,
+   and full accounting under the same global caps; a child is never "free"
+   capacity behind one worker count.
+9. Worker output is provisional until the canonical Master integrates it and
+   reruns the target repository's acceptance gates.
+10. Cleanup is allowed only after all required work and handoffs are resolved.
 
-All execution checklists and generated todos must use exactly these three
-checkbox states:
+## Portability Hard Gate
 
-- `[ ]` means not done: unclaimed, not yet implemented, or still requiring a worker.
-- `[_]` means worker self-tested: worker output exists and the worker's local
-  validation passed, but the main/master integration lane has not accepted,
-  merged, and revalidated it yet.
-- `[x]` means master accepted: the main/master lane integrated the output into
-  the authoritative checkout, reran the required gates, reconciled completion
-  surfaces, and accepted the item as complete.
+This skill is a generator, not a source of target-project constants. Before
+writing code, inspect the target repository and freeze a repository-local
+execution specification containing:
 
-This is a two-cursor protocol, and the checkbox mark itself is the cursor
-state. The worker cursor advances items from `[ ]` to `[_]`. The master cursor
-advances items from `[_]` to `[x]`. Workers must never write `[x]`, and the
-scheduler must never treat `[_]` as done.
+- canonical repository root and authoritative blueprint path
+- deterministic same-prefix Gantt companion path and rendering policy
+- checklist parser and stable item-id rules
+- real dependency edges and any explicit layer semantics
+- task/runtime root and owned-path policy
+- worker result and Master acceptance schemas
+- repository-provided validation profiles and artifact policy
+- completion surfaces that must be reconciled
+- selected agent platform and route policy
+- worker lifecycle mode (`bounded` or `persistent_pool`), desired live-worker
+  target, hard cap, replacement policy, and terminal/stop conditions
+- nested-agent policy and, if enabled, parent/child identity and accounting
+- logical/service-record, agent-execution, startup, live-transport,
+  running-turn, outbound-request-rate, in-flight-request, integration, and
+  validator limits
+- per-execution outstanding-request limit, cooldown, request-storm circuit
+  breaker, and explicit operator reset policy
+- scheduler cadence, lease policy, budgets, and exact cron marker
 
-Required behavior:
+Do not carry over project names, absolute paths, stage numbers, item prefixes,
+model/provider names, service tiers, concurrency values, GPU counts, validators,
+artifact paths, evidence categories, or completion documents from a previous
+repository. Examples in this skill illustrate shapes only. Generated values
+must come from current repository evidence or explicit operator input.
 
-- Checklist parsers must recognize `[ ]`, `[_]`, and `[x]`; any other checkbox
-  state is invalid.
-- Generated blueprints, todos, ledgers, progress tables, summaries, and status
-  commands must preserve this exact state vocabulary instead of inventing
-  aliases such as `done`, `pending`, `landed`, or `validated` as replacement
-  completion states. Extra fields may add detail, but the checkbox remains the
-  source of truth.
-- Bootstrap generators initialize new items as `[ ]`.
-- Regenerators preserve existing `[ ]`, `[_]`, and `[x]` marks by item id and
-  may only downgrade a mark when a guard has explicit evidence that the current
-  mark is invalid.
-- Worker prompts must instruct workers to mark only their assigned items as
-  `[_]` after implementation and self-test evidence exists.
-- Worker completion evidence must include changed paths, validation commands,
-  validation output summary, and branch/worktree/commit reference when
-  applicable.
-- Daily todos must report counts for `not_done`, `worker_self_tested`, and
-  `master_accepted`.
-- Worker claim frontiers are computed from `[ ]` items only.
-- Main-session integration frontiers are computed from `[_]` items whose
-  dependencies are `[x]` and whose path conflicts are resolved.
-- Live worker capacity is consumed by live claims only, not by `[_]` finished
-  items waiting for master integration.
-- Dependency closure treats `[ ]` and `[_]` as unfinished. A dependent item can
-  be master-accepted only after all dependencies are `[x]`.
-- Cleanup is forbidden while any `[ ]` or `[_]` item remains.
-- Progress math must report three counts separately and may derive
-  `unfinished = count([ ]) + count([_])`; `[_]` must never be collapsed into
-  `[x]` for percentages, cleanup, or release gates.
-- If an item remains `[_]` across repeated master validation attempts, create a
-  repair child item as `[ ]`, keep the parent `[_]`, and record the failed gate.
-- If a worker incorrectly writes `[x]`, the guard must downgrade it to `[_]`
-  unless master validation evidence for that item already exists in the
-  authoritative checkout.
-- If master validation fails after integrating a worker output, the authoritative
-  item stays `[_]`, the failed gate is recorded, and any follow-up repair item
-  starts as `[ ]`.
+If a policy cannot be discovered and guessing could alter source, spend money,
+publish data, or delete artifacts, fail closed and name the missing field. For
+low-risk housekeeping limits, use conservative environment-overridable defaults
+and record that they are defaults rather than repository requirements.
 
-## Workflow
+## Repository Discovery
 
-1. Inspect the repository and identify the single blueprint source.
-2. Freeze the execution boundary.
-   The cron must treat exactly one file as the requirement source.
-3. If the blueprint is prose-first, generate an authoritative execution checklist section into that same blueprint before enabling cron.
-   Initialize every execution item as `[ ]` on first bootstrap, preserve existing `[_]` and `[x]` states on regeneration, and generate daily todos from that authoritative checklist section only.
-4. Add private `.ops/` and `.cron/` helpers locally and hide them from git where appropriate.
-5. Create the four required pieces:
-   - authoritative checklist/bootstrap generator
-   - blueprint/todo generator
-   - execution guard
-   - cron installer
-   - cron cleanup script
-6. Run `VALIDATE_ONLY=1` once before enabling cron.
-   `VALIDATE_ONLY=1` is a dry gate only: it must validate configuration, DAG shape, sync state, and budgets, then exit without spawning or claiming workers. Never use validate-only for an execution tick whose purpose is to fill worker lanes.
-7. Install cron only after the automation repo, checklist bootstrap, blueprint seeding, and todo generation all work.
-8. Keep the batch size small and cluster-bounded.
-   For fragmented small files, merge same-directory file tasks into one batch with combined source size <=100KB; if a single file is >100KB, allow it as a single-file batch.
-9. Enforce strict layer gating: only execute the finest still-open layer; if lower layers are open, upper layers must stay unchecked.
-   If a tick finds upper-layer `[x]` while lower layers are still open, auto-reset the violating upper-layer `[x]` items to `[ ]`, report the correction, and continue from the lower layer.
-10. Treat the main session as the integration/master lane, not only a scheduler.
-   The main session may claim checklist items under the active user goal, but its default responsibility is to merge worker output, enforce DAG dependencies, validate the combined tree, and clear merge/conflict blockers caused when worker worktrees or automation branches are merged back to `main`.
-11. Generate todos with the current dependency DAG for all unfinished checklist items.
-   The todo must list item ids, dependency ids, worker-claim order state, integration-ready/blocked state, claimed worker/session, owned paths, and the main-session integration frontier.
-   The DAG must be acyclic; cycle detection is a hard todo-generation failure.
-12. When launching new `tmux` agent workers, use user-saturated ordered DAG concurrency instead of ready-frontier lane limiting.
-   `worker_count = user_max_concurrency - live_worker_count`, capped by the count of unclaimed open DAG nodes available in topological order.
-   Workers must claim nodes from the earliest still-open layer/cluster in stable DAG/topological order, but worker spawn is not blocked by unfinished dependencies or overlapping path families. Dependent or path-overlapping worker results are provisional until the main session integrates them in DAG dependency order.
-13. Maintain a claim ledger for tmux workers.
-   The ledger must record item id, original blueprint id, dependency ids, session name, slot, workspace path, status, claim time, and owned path scopes. Todo generation must display each open item's claim state as `live:<session>`, `finished:<session>`, or `unclaimed`, and must include the claim ledger path.
-14. Every newly launched `tmux` agent worker must use the selected platform's requested/latest high-capability model and effort settings.
-   Honor explicit environment/config values such as `B3EHIVE_AGENT_PLATFORM`, `B3EHIVE_AGENT_RUNNER`, `CODEX_MODEL`, `CODEX_REASONING_EFFORT`, `CODEX_SERVICE_TIER`, `CLAUDE_MODEL`, `CLAUDE_EFFORT`, `CLAUDE_PERMISSION_MODE`, `OPENCODE_MODEL`, `OPENCODE_VARIANT`, `OPENCODE_AGENT`, `OPENCLAW_PROFILE`, `OPENCLAW_AGENT`, `OPENCLAW_THINKING`, `HERMES_MODEL`, `HERMES_TOOLSETS`, and `HERMES_SKILLS`; do not silently replace a requested service tier, permission mode, variant, agent, profile, toolset, or preloaded skill list. If no platform-specific runtime option is specified, the cron may choose its repo default and must print that value in the guard output.
-15. Add a main-session integration queue for landed worker outputs.
-   The queue must scan claimed worker workspaces, report changed files and diff byte counts, detect path conflicts, and classify outputs whose combined diff is <=256KiB as small-diff batch candidates.
-16. Keep worker claim and master integration as separate cursors.
-   The worker cursor is saturated from open DAG nodes whose claim state is `unclaimed` or `live`; `finished` claims correspond to `[_]` checklist items, belong to the master integration queue, and must not consume worker capacity or stop later unclaimed nodes from being claimed.
-   Todo generation must show both cursors: the worker claim frontier for concurrency filling, and the master integration frontier/queue for DAG-ordered validation and closure.
-   Heavy integration queue scans must not block worker refill; run them after refill, incrementally, or behind an explicit refresh flag.
-17. Allow batch integration of small worker diffs, with strict closure gates.
-   The main session may batch apply multiple worker diffs when their combined diff is <=256KiB and path conflicts are absent or explicitly resolved. It must still validate and close checklist items in DAG dependency order, and must update the authoritative blueprint/todo after each accepted closure or coherent validated batch.
-   Batch application is an integration acceleration path, not a dependency bypass: apply the non-conflicting diffs together, run validation on the combined tree, then write `[x]` marks only for the longest dependency-ordered prefix whose gates pass.
-18. After every successful batch, sync completion back to the authoritative blueprint and refresh today's todo in the main repo.
-   Worker batches may sync only `[_]` marks and evidence; only the main/master lane may sync `[x]` marks.
-19. Enforce documentation reconciliation as a success gate:
-   - if a batch closes checklist items, all required completion surfaces must be updated in the same batch (for example `Overall Blueprint + Stage Blueprint + today's todo`)
-   - todo references must use stable repository paths, never automation clone absolute paths
-   - "code done but completion docs stale" is a failed tick and must trigger a repair batch
-20. If the same `[ ]` item remains unresolved for repeated ticks (default >=5), auto-split it into child checklist items in the blueprint, regenerate today's todo, and notify the human with the split details.
-21. Clean up the cron when the blueprint is complete and validation passes.
-   Cleanup must use hard conditions:
-   - authoritative blueprint has zero `[ ]` items
-   - authoritative blueprint has zero `[_]` items
-   - latest todo snapshot shows `Unfinished = 0`
-   - no running selected agent-runner process in automation repos
-   - no pending checkpoint artifact remains
-   - cleanup script succeeds and cron entry is actually removed
-22. Enforce commit-surface policy at checkpoint time:
-   - never stage/commit `.cron/`, `.ops/`, logs, state, generated todo snapshots, model binaries
-   - never stage/commit `spec/` or `tests/` changes from execution batches
-   - reject batch commit when staged docs files outnumber staged code files
-   - reject docs-only batch commits
-   - classify executable validation assets that live under docs-style folders as `code/evidence`, not prose docs
-   - at minimum, treat paths like `Docs/Stage3IOSPathValidation/**` and `Docs/scripts/*.sh` as `code/evidence` during commit hygiene counting
-23. Enforce sync-first push policy:
-   - before coding (at tick start) and before checkpoint commit, local authoritative repo must `fetch --prune` + `ff-only` sync
-   - at tick start, explicitly verify development machine branch HEAD equals remote tracking HEAD; if not equal, block the tick before any implementation
-   - after every successful push, local authoritative repo must be synced again and verified equal to remote HEAD
-   - if local sync fails (dirty tracked changes, detached HEAD, non-ff, or network failure), block the tick and do not treat batch as success
-24. Add a `repo force sync` best-practice path for stuck ticks:
-   - trigger condition: repeated sync blocks caused by local tracked changes
-   - sequence: `stash -u` -> `fetch --prune` + `pull/rebase or ff-only merge` -> `stash pop`
-   - if `stash pop` conflicts, stop and resolve conflicts explicitly, then run one consolidation commit+push
-   - always log the force-sync attempt and result so operators can audit it later
-25. Add lock hygiene when the guard uses `flock` and also spawns `tmux` workers:
-   - never let the scheduler's locked file descriptor leak into `tmux new-session`, `tmux new-window`, or `tmux respawn-pane`
-   - explicitly close the lock fd on those launches (for example `9>&-`) before `tmux` starts its server/client process tree
-   - keep scheduler/global state separate from worker/slot state so a no-focus worker cannot overwrite the scheduler's authoritative status
-   - if a historical lock was already leaked into a long-lived `tmux` server, rotate the lock path version or restart the affected `tmux` server/session before resuming cron
-26. Ensure worker prompts use the actual automation clone as `Repository root`.
-   If a worker process is launched with `cd .cron/automation_repo_slotN`, the prompt must name that clone path as the repository root and explicitly forbid direct edits to the scheduler's authoritative checkout.
-   Never put the main checkout path in a worker prompt unless the worker is intentionally running in the main checkout.
-27. Treat claim and dirty-sync recovery as part of the guard, not manual cleanup:
-   - release claims for items that are already closed in the authoritative blueprint
-   - release claims for still-open items when the assigned worker process is no longer alive
-   - detect active workers with self-match-safe process patterns such as `[c]odex exec...`
-   - if the main checkout has tracked dirty files and no active workers, stash with an audit label before syncing
-   - if tracked dirty files exist while workers are active, block protectively instead of stashing their live work
-28. Add a disk/log budget guard before installing or repairing cron.
-   The guard must run at the start of every scheduler tick, before spawning workers, and must block new workers when budgets are exceeded.
+Inspect, at minimum:
 
-## Agent Platform Compatibility
+- repository instructions, current branch/upstream, and dirty worktree state
+- candidate blueprint/checklist files and duplicate requirement sources
+- build, test, lint, typecheck, benchmark, and packaging entry points
+- ownership boundaries, generated files, large artifacts, and ignored paths
+- available CPU, memory, swap, process/PID, disk, and accelerator capacity
+- existing cron entries, locks, ledgers, task roots, and worker processes
+- configured agent CLI and explicit model/effort/service settings
 
-Generated execution cron code must support Codex, Claude Code, opencode,
-OpenClaw, and Hermes through a single agent-runner abstraction.
+Never reset, stash, checkout, overwrite, or delete unrelated user changes. A
+dirty canonical checkout is an integration condition to preserve, not an excuse
+to clone or rewrite the complete repository per worker. Sync/push behavior is
+enabled only when the repository policy and operator request require it.
 
-Default platform selection:
-- `B3EHIVE_AGENT_PLATFORM=codex` uses `codex exec`.
-- `B3EHIVE_AGENT_PLATFORM=claude` uses `claude -p`.
-- `B3EHIVE_AGENT_PLATFORM=opencode` uses `opencode run`.
-- `B3EHIVE_AGENT_PLATFORM=openclaw` uses `openclaw agent`.
-- `B3EHIVE_AGENT_PLATFORM=hermes` uses `hermes chat`.
-- `B3EHIVE_AGENT_PLATFORM=auto` may choose Codex when `codex` is available,
-  otherwise Claude Code when `claude` is available, otherwise opencode when
-  `opencode` is available, otherwise OpenClaw when `openclaw` is available,
-  otherwise Hermes when `hermes` is available.
+## Blueprint Protocol
 
-Default command templates:
+Use one authoritative checklist with stable IDs:
 
-```bash
-# Codex
-codex exec --cd "$WORKER_REPO" --model "${CODEX_MODEL:-gpt-5.3-codex}" \
-  -c model_reasoning_effort="${CODEX_REASONING_EFFORT:-xhigh}" \
-  < "$PROMPT_FILE" > "$OUTPUT_FILE"
+- `[ ]`: unclaimed, implementation needed, or repair needed
+- `[_]`: durable worker handoff exists, Master acceptance remains
+- `[x]`: Master integrated the result and passed required gates
 
-# Claude Code
-claude -p --model "${CLAUDE_MODEL:-sonnet}" --effort "${CLAUDE_EFFORT:-max}" \
-  --permission-mode "${CLAUDE_PERMISSION_MODE:-auto}" \
-  --add-dir "$WORKER_REPO" < "$PROMPT_FILE" > "$OUTPUT_FILE"
+The controller or canonical Master may write `[_]` only after harvesting a
+checksum-valid worker handoff. Only the canonical Master writes `[x]`. Treat
+`[ ]` and `[_]` as unfinished for dependency closure and cleanup.
 
-# opencode
-opencode run --dir "$WORKER_REPO" ${OPENCODE_MODEL:+--model "$OPENCODE_MODEL"} \
-  ${OPENCODE_VARIANT:+--variant "$OPENCODE_VARIANT"} \
-  ${OPENCODE_AGENT:+--agent "$OPENCODE_AGENT"} \
-  < "$PROMPT_FILE" > "$OUTPUT_FILE"
+Generate a current todo/status surface from that checklist. It should expose:
 
-# OpenClaw
-openclaw ${OPENCLAW_PROFILE:+--profile "$OPENCLAW_PROFILE"} agent --local \
-  ${OPENCLAW_AGENT:+--agent "$OPENCLAW_AGENT"} \
-  ${OPENCLAW_THINKING:+--thinking "$OPENCLAW_THINKING"} \
-  --message "$(cat "$PROMPT_FILE")" > "$OUTPUT_FILE"
+- separate counts for `[ ]`, `[_]`, and `[x]`
+- unresolved DAG nodes and justified `depends_on` edges
+- claim, startup, live, handoff, integration, repair, and blocked states
+- claim owner and repository-relative owned paths
+- implementation, validation-preparation, and integration frontiers
+- logical and admitted saturation plus the reason for any underfill
 
-# Hermes
-hermes chat ${HERMES_MODEL:+--model "$HERMES_MODEL"} \
-  --toolsets "${HERMES_TOOLSETS:-skills,terminal}" \
-  ${HERMES_SKILLS:+-s "$HERMES_SKILLS"} \
-  -q "$(cat "$PROMPT_FILE")" > "$OUTPUT_FILE"
+Generate a mandatory same-name Gantt companion to monitor that Kanban. The
+same-name rule preserves the directory, extension, and complete prefix before a
+terminal `Blueprint` filename token, replacing only that token with `Gantt`:
+`<dir>/<name>_Blueprint.<ext>` maps to `<dir>/<name>_Gantt.<ext>`. For example,
+`Stage_3_AR_Blueprint.md` maps to `Stage_3_AR_Gantt.md`; never collapse it to
+`Stage_3_Gantt.md` or rename it to `Stage_3_AR_Blueprint.gantt.md`. If the
+authoritative filename does not end in `Blueprint`, append `_Gantt` to its
+complete stem and freeze that path in the specification. The companion is a
+generated read-only projection, never a second checklist or authority, and
+must contain no mutable checkboxes.
+
+The Gantt must include a renderable Gantt view plus source-relative identity,
+specification/source digests, and generation time. Its monitoring index must
+represent every stable checklist ID exactly once and derive checkbox state,
+dependencies, claim/owner, and startup/live/handoff/integration/repair/blocked
+state from the authoritative checklist and durable ledgers. Use only recorded
+timestamps or estimates explicitly present in repository/operator policy;
+place items without trustworthy timing in a visible unscheduled section rather
+than inventing dates or omitting them. Write the companion atomically after
+state reconciliation and before the scheduler tick returns. A missing,
+misnamed, stale-digest, duplicate-ID, or incomplete companion is a validation
+failure. The Gantt may be the current todo/status surface only when it exposes
+all fields required above; do not create competing generated authorities.
+
+Reject duplicate IDs, missing dependencies, cycles, unsupported checkbox marks,
+and synthetic dependency chains inferred only from document order. If the
+blueprint defines genuine layers, close lower dependencies before higher ones;
+do not turn presentation order into a global barrier.
+
+## Task Isolation
+
+Give every claim a unique root such as:
+
+```text
+<runtime-root>/tasks/<claim-id>/<run-id>/
+  work/
+  codex-home/          # Codex only
+  tmux.sock            # Codex only
+  claim.json
+  result.json
 ```
 
-If `B3EHIVE_AGENT_RUNNER` is set, it is the authoritative template. Validate-only
-output must print the resolved platform, model/effort/variant/profile settings,
-permission/service-tier/agent setting, and command template without leaking
-secrets.
+Materialize only declared writable paths and individually justified read-only
+bootstrap files, preserving repository-relative names and independent inodes.
+Never place secrets in the task workspace. Do not copy, clone, rsync, reflink,
+hardlink, archive, or mount the complete repository per claim. Reject legacy
+full-repository worker templates and task-by-repository snapshot layouts.
 
-## Required Components
+A task may use a small local Git baseline containing only its allowed files.
+Workers produce repository-relative patches/bundles and checksums; they do not
+merge into or push from the canonical checkout. A bounded repair uses a fresh
+execution/run root and terminal goal. A persistent worker replacement keeps the
+stable logical claim but creates a fresh generation, task identity, process,
+private state, and exactly one new `/goal`; it never overlaps the retired
+generation after liveness is resolved.
 
-### Blueprint / Todo Surface
+Validate before launch and harvest:
 
-Requirements:
-- Use exactly one blueprint requirement source.
-- Put the authoritative execution checklist in that same blueprint.
-- If the blueprint starts as prose, generate an execution checklist section into the blueprint and seed it with all `[ ]` marks before the first cron tick.
-- Generate a daily `todos_YYYYMMDD.md` from that authoritative checklist section.
-- Daily todos must include the current DAG of unfinished checklist items:
-  - one node per `[ ]` or `[_]` unfinished item
-  - dependency ids for every node
-  - checkbox state (`[ ]`, `[_]`, or `[x]`)
-  - worker claim state and integration-ready/blocked state
-  - claim owner, if any
-  - owned path scope
-  - worker claim frontier, main-session integration frontier, and user concurrency saturation status
-  - cycle detection result
-- Daily todos must show separate counts for `[ ]`, `[_]`, and `[x]`.
-- `[_]` items must appear in an integration-ready or integration-blocked section, never in the worker-claim section unless a repair child was generated.
-- Successful batches must update the authoritative blueprint and then refresh today's todo.
-- Worker successful batches update assigned items to `[_]`; master successful integration batches update accepted items to `[x]`.
-- If the repo requires multiple completion surfaces, successful batches must reconcile all of them in the same batch.
-- Todo item source references must be stable repository-relative paths (do not leak `.cron/automation_repo*` absolute paths).
-- Do not let other docs become accidental requirement sources.
+- the task root belongs to exactly one claim
+- every file is declared and has an independent inode
+- controller-owned claim metadata is unchanged
+- forbidden runtime paths and full-checkout sentinel combinations are absent
+- changed paths remain inside exact ownership
 
-### Automation Repo
+## Codex Transport
 
-Run implementation in isolated clone(s) under `.cron/automation_repo*` when the main repo may be dirty.
+Generated controllers must freeze and test these equivalent values:
 
-Requirements:
-- Clone/sync from the repo's authoritative remote.
-- Seed the blueprint into the automation repo if it is intentionally gitignored or local-only.
-- Keep `.ops/` private via `.git/info/exclude` or equivalent.
-- Keep local-only artifacts ignored: typically `.cron/`, `*.log`, `Docs/todos_*.md`, `.venv/`, `tests/`, `spec/`, `target/`, `node_modules/` depending on the repo.
-- Keep execution-only docs/log artifacts ignored (`docs/*validation_log*`, research handoff docs, cron-generated ledgers) unless explicitly promoted by a human.
-- If local-only artifacts were historically tracked, clean them once with `git rm --cached ...` and keep local files via ignore/exclude rules.
-- For multi-worker mode, use separate worker clones such as `.cron/automation_repo`, `.cron/automation_repo_slot2`, and `.cron/automation_repo_slotN` so git index and worktree writes never collide.
-- Before each worker batch: `fetch + pull --ff-only` or `fetch + rebase` against the authoritative branch.
-- After each worker batch: `rebase/resolve within owned scope -> push`.
-- Local authoritative repo must also stay synced (`fetch + merge --ff-only`) so "remote updated but local stale" is impossible by design.
-- Newly launched `tmux` agent workers must honor the selected platform configuration; for Codex, preserve the requested service tier in `codex exec`; for Claude Code, preserve the requested `--permission-mode`; for opencode, preserve the requested `--variant` and `--agent`; for OpenClaw, preserve profile, agent, and thinking level; for Hermes, preserve model, toolsets, and preloaded skill list; if unset, use and print the repo default.
-- Worker count is saturated from the todo DAG order: never exceed the user's max concurrency, but do not reduce worker count merely because dependencies are unfinished or owned paths overlap.
-- The main session is allowed to claim work directly, but should preferentially own integration, validation, dependency-gated closure, merge, and conflict-unblocking tasks when worker branches/worktrees land.
-- Workers must not mark checklist items `[x]`. Their terminal success state is `[_]` plus evidence.
-- The main session is the only actor allowed to promote `[_]` to `[x]`.
-- Worker prompt root rule:
-  - the prompt's `Repository root` must equal the automation clone path where the command is launched
-  - include a line like `Work only inside this worker automation clone: <clone path>`
-  - include a line like `Do not edit the scheduler's authoritative checkout directly: <main checkout path>`
-  - generated todos, evidence paths, and blueprint references inside committed files must remain stable repo-relative paths, not clone absolute paths
+```text
+WORKER_TRANSPORT=tmux_codex_tui
+WORKER_GOAL_COMMAND=/goal
+APP_SERVER_WORKERS=forbidden
+CODEX_PROCESS_ISOLATION=one_process_tree_per_claim
+CODEX_STATE_ISOLATION=one_writable_home_per_claim
+WORKER_LIFECYCLE=repository_specified
+PERSISTENT_SERVICE_TUI=repository_specified
+AUTOMATIC_GOAL_CONTINUATION=repository_specified_and_counted
+MAX_OUTSTANDING_REQUESTS_PER_EXECUTION=1
+```
 
-### Execution Guard
+### Launch Shape
 
-Requirements:
-- Maintain `.cron/*state`, log, block-count, pending-checkpoint, and last-message files.
-- Enforce disk/log safety on every tick before worker spawn:
-  - default `MIN_FREE_GB=30`; if the Data/root volume has less free space, run cleanup and refuse to start new workers
-  - default `DANGER_FREE_GB=15`; if below this, write state `blocked_disk_space` and exit immediately after lightweight cleanup
-  - default `MAX_LOG_MB=20` for worker logs and `MAX_KEEPALIVE_MB=5` for keepalive/scheduler logs; keep only the tail when files exceed the cap
-  - default `LOG_RETENTION_DAYS=3`; delete old `.log`, `.out`, and `.err` files under the cron root
-  - default `WORKSPACE_TTL_HOURS=48`; remove only stale, non-live `.cron/automation_repo*` or `.cron/**/workspaces/slot*` directories
-  - default `MAX_CRON_ROOT_GB=30`; if the cron root remains above this after cleanup, refuse new worker spawn
-  - never delete a workspace whose path is referenced by a live selected agent-runner process, `tmux`, shell, or lock/pid file
-  - write cleanup decisions to a bounded janitor log, not to an unbounded cron log
-- Skip overlap if another selected agent runner is already running in the same worker repo.
-- Enforce a single blueprint source.
-- Enforce one authoritative execution checklist inside that blueprint.
-- Enforce the dual-cursor checkbox protocol: `[ ]` for not done, `[_]` for worker self-tested, `[x]` for master accepted.
-- Enforce todo DAG generation for unfinished checklist items before selecting work:
-  - parse item ids and dependency metadata from the authoritative checklist or a repo-local dependency map generated from it
-  - reject cycles and duplicate ids
-  - compute worker-claim order from `[ ]` nodes in DAG topological order and first-open layer/cluster
-  - compute the main-session integration frontier from `[_]` nodes by excluding nodes whose dependencies are incomplete, whose prerequisite worker output has not landed, or whose path conflicts are unresolved
-  - write both the worker claim frontier and the integration frontier into today's todo before spawning or claiming work
-- Select only the first still-open cluster and keep each run bounded.
-- Select the first still-open cluster before removing claimed items.
-  Worker spawn may claim additional unclaimed `[ ]` nodes from that cluster in DAG/topological order until user-requested concurrency is full, even when earlier nodes are already claimed by live workers.
-  Do not choose the first unclaimed cluster; that skips lower-layer ordering and violates strict layer execution. Only the main-session integration lane may decide that a later cluster can close, and only after lower DAG dependencies are complete.
-- Keep worker claiming separate from integration readiness.
-  The scheduler must fill available worker slots from the ordered DAG claim frontier up to the user concurrency cap, even when those nodes depend on earlier unfinished work or touch overlapping path families.
-  Mark such outputs as provisional and let the main session decide merge order, conflict resolution, validation, and closure.
-- Implement worker and master ledgers as independent queues.
-  The worker claim ledger records reservations and liveness; only `live` reservations reduce available worker lanes.
-  `finished` reservations are inputs to the integration queue and must not prevent the scheduler from scanning forward to later unclaimed open DAG nodes.
-  Refresh worker self-test manifests into the claim ledger at the start of every guard tick, including drain/no-new-claim mode.
-  Drain mode may disable new claims, but it must still promote completed worker self-tests from `live` or `selftest_missing` to `finished` and regenerate the todo so the worker cursor cannot freeze behind stale ledger state.
-  Self-test manifest lookup must accept both session-only and item-qualified names, for example `worker_12.json` and `item_id.worker_12.json`.
-  The integration queue records landed outputs, diff bytes, changed files, path conflicts, validation hints, and small-diff batch eligibility.
-  Refreshing that integration metadata is master work and must not be placed on the critical path before worker refill unless the operator explicitly requests it.
-- When high concurrency is requested, parallelize worker preparation safely.
-  Select claim items in stable DAG/topological order under one lock, append reservations atomically, then prepare isolated workspaces and start `tmux` sessions with bounded parallelism.
-  Use a configurable preparation fan-out so clone/rsync/startup overhead does not make a 90-lane request behave like a serial launcher.
-- For file-level fragmented work, enforce small-file merge batching:
-  - prefer same-directory grouping
-  - total source bytes per batch <=100KB
-  - if one file alone exceeds 100KB, run it as a single-file batch (do not skip)
-- Enforce strict layer order when the blueprint defines layered work.
-  - Allow execution only in the finest still-open layer.
-  - If any lower-layer items remain unchecked, upper-layer items must stay unchecked.
-  - If upper-layer `[x]` is detected while lower-layer `[ ]` still exists, auto-reset those upper-layer `[x]` items to `[ ]` in the authoritative blueprint, regenerate todo, and continue.
-  - Block only when autoclear is disabled or re-validation still fails after autoclear.
-- Detect repeated unresolved items: when the same checklist item remains unresolved for repeated ticks (default >=5), split it into child checklist items and sync blueprint/todo.
-- Parent-child closure rule: if all child checklist items are `[x]`, auto-close parent as `[x]`; if any child is `[ ]`, parent must remain `[ ]`; if any child is `[_]` and none are `[ ]`, parent may become `[_]` but not `[x]`.
-- Record milestone progress counts for successful commit/push batches when the repo uses notifications.
-- Treat the main session as worker id `main-session` for integration claims, progress, and conflict cleanup.
-  The main session may claim integration-ready DAG nodes under the active goal and may claim repair nodes that unblock merge/rebase conflicts from worker worktrees.
-  Conflict cleanup must be explicit: identify both sides, preserve user/worker changes where possible, run validation, and checkpoint the consolidation only after the merged tree is coherent.
-- On success, checkpoint and push changes, then sync completion back to the main blueprint and today's todo.
-- Worker success means `[_]`; master success means `[x]`.
-- Treat incomplete completion-surface backfill as a hard failure (for example: stage blueprint updated but overall blueprint or today's todo not updated when required).
-- On no-op completion, validate and then stop instead of inventing work.
-- Enforce commit-surface filtering before commit:
-  - hard-drop `.cron/`, `.ops/`, logs/state artifacts, generated todo files, and model binaries from staged set
-  - hard-drop `spec/` and `tests/` from staged set
-  - fail commit when `docs_count > code_count` or when `code_count == 0` and `docs_count > 0`
-  - if a repo keeps runnable validation packages or executable scripts under `Docs/`, classify those paths as `code/evidence` instead of prose docs for commit hygiene
-  - at minimum, treat paths like `Docs/Stage3IOSPathValidation/**` and `Docs/scripts/*.sh` as `code/evidence` when they contain runnable validation logic
-- Enforce sync gate around push:
-  - start-of-tick sync check: local authoritative repo must complete `fetch --prune` + `ff-only` sync and HEAD equality verification before any coding
-  - pre-commit sync check: local authoritative repo must be clean enough for `ff-only` sync
-  - post-push sync check: local authoritative repo must fast-forward to and match remote HEAD
-  - never swallow sync errors with `|| true` on the success path
-  - when blocked by local tracked changes, prefer a bounded `repo force sync` (`stash -u` -> sync -> `stash pop`) before escalating to manual intervention
-- Enforce live claim hygiene:
-  - claims are reservations, not proof of progress
-  - remove claims for completed blueprint items
-  - remove claims for open items whose worker pid/process is gone
-  - keep claims for open items whose worker process is still live
-  - append released claims to an audit ledger with timestamp, original claim time, item id, and worker id
-  - run stale-claim pruning before sync and again after sync, so a dirty main checkout cannot trap stale reservations forever
-- Enforce safe dirty-sync behavior:
-  - if tracked dirty files exist and active workers are still running, write a clear `blocked_sync` state and leave the worktree untouched
-  - if tracked dirty files exist and no worker is active, create an audit-named `git stash push -u`, then `fetch --prune` and `merge --ff-only`
-  - after syncing, verify local HEAD equals upstream HEAD before spawning workers
-  - never auto-apply a stash during the success path; stash-pop conflicts require explicit operator repair
-- For multi-worker mode, use a scheduler lock plus worker-specific locks.
-- When lock files are managed with `flock`, treat lock-fd inheritance as a first-class failure mode:
-  - close the held lock fd before every `tmux` spawn/respawn path
-  - keep workers on their own state files instead of sharing the scheduler state file
-  - if the guard reports repeated "previous run still active" while no real scheduler is active, inspect inherited lock holders (for example `/proc/<pid>/fd/*`) and repair before continuing
-- Prefer split-lane DAG ownership over worker-side dependency throttling:
-  - workers own `[ ]` implementation claims from the first-open layer/cluster in stable DAG/topological order, up to the user concurrency cap
-  - the main session owns `[_]` integration closure, validation, dependency gating, and merge/conflict repair by default
-  - no worker may claim outside the current ordered DAG claim frontier, but workers may produce provisional output for nodes whose dependencies are not yet integrated
-- Add an integration batching lane:
-  - maintain a queue of landed worker outputs with item id, dependencies, owned paths, changed files, diff bytes, and validation command hints
-  - group non-conflicting landed outputs when the combined diff is <=256KiB
-  - apply the group as one coherent integration batch, validate the combined tree once or with the smallest sufficient validator set, then close items in DAG order only after each item's gates pass
-  - if a later item in the applied group passes code validation but an earlier dependency is not closable, leave the later item provisional in the todo/queue rather than checking it in the blueprint
-  - report both worker saturation and integration throughput so operators can distinguish spawn underfill from master validation bottlenecks
-- Only the integration owner should update the authoritative blueprint/todo after integrated validation; other workers should land code and evidence only.
+Construct argv as an array. Apply model, reasoning, provider, and service-tier
+arguments only when explicitly selected by repository/operator policy;
+otherwise let installed Codex configuration choose and record the resolved
+route after startup.
 
-### Cron Space Guard
+```bash
+codex_argv=(codex -C "$WORK_ROOT" -c features.goals=true --no-alt-screen)
+[[ -n "${CODEX_MODEL:-}" ]] && codex_argv+=(-m "$CODEX_MODEL")
+[[ -n "${CODEX_REASONING_EFFORT:-}" ]] && \
+  codex_argv+=(-c "model_reasoning_effort=$CODEX_REASONING_EFFORT")
+[[ -n "${CODEX_SERVICE_TIER:-}" ]] && \
+  codex_argv+=(-c "service_tier=$CODEX_SERVICE_TIER")
 
-Every generated execution cron must include a repo-local janitor script, for example `.cron/scripts/cron_space_guard.sh`, and call it from the top of the scheduler before any `tmux` or agent-runner launch.
+tmux -S "$TASK_ROOT/tmux.sock" -f /dev/null new-session -d \
+  -s "$SESSION" -c "$WORK_ROOT" \
+  env -u CODEX_CI -u CODEX_THREAD_ID -u CODEX_REMOTE_PAYLOAD \
+  CODEX_HOME="$TASK_ROOT/codex-home" \
+  "${codex_argv[@]}"
+```
 
-Minimum behavior:
-- determine the cron root from the script path, not from the caller's current directory
-- cap active logs by preserving the last `MAX_LOG_MB` with `tail -c`, using a temp file plus atomic `mv`
-- rotate or truncate scheduler redirection targets such as `keepalive.log` before appending more output
-- clean old logs and stale workspaces before checking the cron-root budget
-- verify live worker paths with self-match-safe process checks before deleting any automation repo or workspace
-- return a distinct nonzero code for "budget exceeded" so the scheduler can exit without treating the tick as completed work
-- keep all defaults overrideable via environment variables
+Each claim receives its own tmux server/socket/session and ordinary interactive
+Codex OS process tree. Do not host multiple claims in windows or panes of one
+server. Do not import Codex into the controller, multiplex claims through a
+service, or reuse another claim's wrapper/native process.
 
-### Cleanup Script
+Bootstrap each `CODEX_HOME` with only required credentials and minimal
+route/provider configuration. Do not copy project trust history, plugins,
+marketplaces, MCP servers, prior threads, goals, logs, or SQLite registries.
 
-Requirements:
-- Remove only the target repo's execution cron line.
-- Be safe to run repeatedly.
-- Leave a cleanup state/log artifact.
-- Return success only when cron entry is confirmed removed (not just "script ran").
+### Goal Handshake
 
-## Completion Gate
+Use a controller-owned immutable claim card. Keep `/goal` short: identify the
+claim, deliverable, task root, claim-card path/digest, result path, and hard
+boundaries. Put detailed ownership, dependencies, acceptance commands, and
+artifact rules in the claim card.
 
-A blueprint item may be checked only when all required gates pass.
+For exactly one goal per worker generation:
 
-Minimum gate set:
-- operable entry: CLI, service, console, or UI entry actually works
-- foundation completion: model/algorithm artifacts are really downloaded and runnable; never accept mock weights or fake inference paths
-- feature implemented: input -> run -> result -> evidence path is real
-- feature completion: expose a real API path, run a successful call, and verify output quality matches expected behavior
-- algorithm complete: core data/model/scheduling/retrieval logic exists with real inputs/outputs
-- validation evidenced: `Validation Log` records commands and results
+1. Start the TUI and handle only currently active first-run/trust prompts.
+2. Detect the real idle composer, not a selector or stale scrollback glyph.
+3. Paste `/goal <objective>` through a task-local tmux buffer.
+4. Append a claim-specific completion token to the short objective and poll
+   `capture-pane -p -J` until that final token is visible in the active composer.
+   PTY input is ordered, so the final token proves the preceding `/goal` text
+   arrived. Paste completion and key delivery are not assumed synchronous under
+   load. A timeout retires the launch; it never submits partial input.
+5. Atomically acquire both a running-turn lease and an outbound-request lease,
+   then submit once. Never spray duplicate Enter keys or resend `/goal`
+   blindly. If either lease is unavailable, leave the complete text unsubmitted
+   or retire the prepared lane according to repository policy.
+6. Authenticate thread, active goal, route, cwd, and task-local registry.
+7. Apply the frozen lifecycle. A bounded result terminalizes the exact goal and
+   transport. A persistent worker remains active across maintenance cycles;
+   normal continuation is authorized only for that generation and counts under
+   the same request/in-flight caps. On process/goal death, explicit stop, or
+   identity ambiguity, retire that generation before admitting its replacement.
 
-Bootstrap and reporting rule:
-- before the first cron tick, the authoritative blueprint checklist must exist and start with `[ ]` marks
-- after each successful worker batch, the authoritative blueprint and today's todo must both reflect `[_]` state with worker evidence
-- after each successful master integration batch, the authoritative blueprint and today's todo must both reflect `[x]` state with master validation evidence
-- after repeated unresolved ticks for the same `[ ]` item (default >=5), the cron must auto-split that item into child checklist items and report the split explicitly
+### Startup State Machine
 
-Cleanup hard-gate rule:
-- Cron cleanup must not be triggered by blueprint-only signal.
-- Require at least these signals at the same tick: blueprint `[ ]` count=0 + blueprint `[_]` count=0 + latest todo `Unfinished=0` + no active automation agent-runner process + no pending checkpoint files.
-- Set final state to `completed` only after cleanup script succeeds and crontab no longer contains the target guard line.
+Use lifecycle-specific durable states such as:
 
-Do not mark items done for:
-- doc-only work
-- placeholder handlers
-- fake success responses
-- mocked model downloads or mocked inference/evaluation paths
-- schema without runnable path
-- tests without real implementation
+```text
+reserved -> materialized -> tmux_started -> goal_pasted -> request_leased
+         -> goal_submitted -> turn_running -> handoff_ready
+         -> goal_terminal -> transport_stopped -> finished
 
-Do not commit batch outputs for:
-- test-only changes (`spec/`, `tests/`)
-- validation logs / research handoff docs generated by cron loops
-- todo snapshots and cron state logs
+persistent_reserved -> materialized -> tmux_started -> goal_pasted
+                    -> request_leased -> goal_submitted -> authenticated_live
+authenticated_live -> maintenance_cycle -> authenticated_live
+authenticated_live -> dead_or_stopped -> generation_retired
+generation_retired -> replacement_reserved
+```
 
-## Batch Design Rules
+`tmux_started` consumes live-transport capacity; `request_leased` consumes
+outbound request capacity; `goal_submitted` consumes one outstanding-request
+slot; and only a proved `turn_running` consumes running-turn capacity. A
+`goal_submitted` lane whose exact tmux/PID identity remains alive may stay
+`starting` until a configurable hard deadline and be promoted by a later tick
+when registry writes appear. Do not relaunch merely because authentication is
+slow. Release or repair dead/mismatched lanes with bounded retries. A provider
+event sequence that starts another turn after a bounded result without a new
+controller request lease is unauthorized. In persistent mode, continuation is
+authorized only while the exact generation and goal are live and the request is
+accounted under the frozen caps. A replacement never overlaps a generation that
+has not been proved dead, fenced, or explicitly stopped.
 
-- Prefer the repository's own layer/order semantics.
-- If the blueprint is layered, execute only the finest still-open layer first.
-- Never close upper-layer items while lower-layer items remain open.
-- Stay inside one cluster per batch.
-- For fragmented file checklist items, merge nearby same-directory files into one bounded batch (<=100KB combined) to avoid over-fragmented single-file ticks.
-- Stop after 6-8 coherent items at most.
-- If the blueprint is already fully checked, validate the current tree and exit cleanly without fabricating more work.
-- In multi-worker mode, keep workers claiming from the ordered DAG queue and let integration happen through git rebase/push plus authoritative repo re-sync, not by letting workers close blueprint/todo state directly.
-- Scale worker count to the user-requested concurrency cap from the DAG claim frontier. If dependencies or path conflicts exist, workers may still prepare provisional implementation output; the main session must merge, validate, and close those nodes only when the DAG dependency constraints are satisfied.
-- For landed worker outputs with no path conflicts and combined diff <=256KiB, prefer batch apply + combined validation over one-worker-at-a-time master validation. Blueprint closure remains dependency ordered and may be a prefix of the applied batch.
+### Liveness
 
-## Validation
+Count a Codex lane only when all are true:
 
-Use the smallest real validation commands the repo supports.
+- claim route and transport policy are valid
+- task-local tmux server and session exist
+- pane PID and process start time match the durable claim
+- cwd equals the claim work root
+- task-local `CODEX_HOME` is unique to the claim
+- resolved route satisfies every explicitly frozen route field
+- thread ID and active goal ID/status match the task-local registries
+- goal objective names the claim
 
-Examples:
-- Rust/Tauri repos: `cargo check`, `cargo test`
-- Python repos: `uv sync --extra dev`, `uv run pytest -q tests`
-- Node repos: `npm`/`pnpm` install plus actual test/build commands
+Broad process-name counts are telemetry, never liveness proof. Stop a bounded
+claim immediately after its durable result; keep a persistent generation only
+while all liveness facts remain true. Cleanup must
+also terminate claim-descended subprocesses identified by recorded PID/start
+time, task cwd, or task-local environment, without touching unrelated Codex
+processes on the host.
 
-## Local References
+## Other Agent Platforms
 
-Read these only when needed:
-- `references/execution-pattern.md` for the pattern and local repo examples
-- `references/gate-rules.md` for completion gate and cleanup rules
+The controller may expose adapters for Claude Code, Cursor, Grok Build,
+opencode, OpenClaw, or Hermes. Preserve explicit platform settings and validate
+each adapter's own identity. `B3EHIVE_AGENT_RUNNER` may define non-Codex
+runners. For Codex it may customize TUI argv only; it cannot bypass tmux,
+interactive `/goal`, independent process/state, or authentication requirements.
+Cursor workers use `scripts/run_cursor_agent.py`. Grok Build workers use
+`grok --always-approve --prompt-file`.
+
+## Claims And Handoff
+
+The immutable claim card records:
+
+- claim/run/item IDs, mode, dependencies, baseline, and deadline
+- exact writable paths and read-only bootstrap files
+- concise deliverable and repository-specific validation commands
+- allowed/forbidden artifacts and result schema
+- task root, authoritative checkout as a forbidden write target, and retry budget
+
+The result manifest records truthful per-item changed paths, patch checksum,
+commands and outcomes, artifact references, and `status=self_tested`. Require
+only evidence applicable to the current item. Do not invent universal evidence
+categories or mark inapplicable gates passed.
+
+Harvest before pruning. Copy a valid result and patch into immutable
+controller-owned queue storage keyed by claim, baseline, and checksum. A claim
+record is a reservation, not liveness proof. Finished bounded handoffs release
+their TUI. Persistent workers may emit periodic results without becoming
+terminal; the generation remains live only under the exact liveness contract.
+Rework is a new bounded execution unless the persistent worker's frozen
+objective explicitly includes that maintenance cycle. Replacement always uses
+a new generation and exactly one new `/goal` after the old generation is
+retired.
+
+## Concurrency And Admission
+
+Do not impose a universal worker count. Freeze separate configurable limits:
+
+- logical claim cap
+- persistent service-record cap, when the repository has long-running work
+- admitted agent-execution cap
+- startup reservation cap and launch fanout/wave size
+- live TUI transport cap
+- authenticated running-turn cap
+- outbound model/API request starts per rolling interval
+- in-flight model/API request cap
+- exactly one outstanding request per agent execution
+- integration cap
+- CPU and accelerator validator leases
+- exact-path conflict budget
+
+The operator's requested worker count is both the desired live target and hard
+ceiling when the specification says so. It is not permission to exceed host or
+provider caps. Admission accounts for
+CPU/load, available memory, swap pressure, process/PID headroom, disk budget,
+startup backlog, provider rate limits, current request starts, in-flight
+requests, validator leases, and write conflicts. Never launch lane `N+1` or
+submit request `R+1`.
+
+The launch fanout limits one startup wave; it must not silently become the
+overall concurrency target. When `N` dependency-ready, conflict-safe claims
+exist and every configured cap and measured headroom admits `N`, repeated
+bounded waves converge to the configured agent-execution target. A logical or
+service count becomes that target only through an explicit one-to-one persistent
+worker mapping in the frozen specification. Every unfilled slot
+must have a persisted binding reason rather than a generic "capacity" label.
+Count lanes that finish during ramp-up as completed throughput, not as a launch
+failure.
+
+Within one scheduler invocation, run a bounded admission pump outside the
+global lease: launch one wave, reconcile startup authentication, recompute
+availability, and immediately launch the next wave. Do not wait for the next
+cron cadence while admissible slots remain. Stop only at the effective target,
+the invocation time budget, or a concrete binding condition; persist which one.
+
+Report logical/service records, agent execution claims, starting lanes, live
+TUI transports, authenticated goals, running turns, request starts per window,
+in-flight requests, outstanding requests, unauthorized continuations, finished
+handoffs, blocked work, breaker state, and integration backlog separately. Do
+not report reservations, OS processes, sockets, goals, turns, or API requests
+as interchangeable concurrency.
+
+## Scheduler Tick
+
+Keep scheduler ownership short and resumable:
+
+1. Acquire one repository-local scheduler lease.
+2. Validate the frozen execution specification and transport surfaces.
+3. Harvest durable handoffs before any stale-claim pruning.
+4. Reconcile dead, mismatched, interrupted, finished, and accepted claims.
+5. Validate blueprint/DAG truth and regenerate status and the same-name Gantt.
+6. Integrate a bounded conflict-safe dependency-ready batch.
+7. Reserve a bounded claim set atomically.
+8. Release the global lease before slow preparation, TUI startup, network work,
+   model turns, tests, or integration validation.
+9. Pump bounded launch waves outside the lease until the frozen live-worker
+   target is full, the tick budget expires, or a concrete block is persisted.
+   In persistent mode, replace dead generations promptly without exceeding the
+   hard cap; derive demand from logical claims only when the specification
+   explicitly maps them one-to-one to persistent workers.
+10. Reacquire briefly to merge outcomes, atomically refresh status and the
+    same-name Gantt from the merged state, and schedule cleanup.
+
+If using `flock`, close its file descriptor before every tmux launch so workers
+cannot inherit and pin the scheduler lock. A cron tick must be safe to retry and
+must not require one long process to wait for workers to finish.
+
+## Master Integration
+
+The canonical Master owns patch application, conflict resolution, validation,
+checkbox mutation, checkpointing, and optional push. Integrate only when real
+dependencies and ownership conflicts permit it. Batching thresholds are
+repository-configurable heuristics, not skill-wide constants.
+
+Use the repository's actual acceptance policy. Tests, fixtures, docs, generated
+code, binaries, and evidence may be edited or committed when that policy
+requires them. Do not impose foreign rules such as "never commit tests",
+docs-to-code ratios, fixed batch item counts, fixed diff sizes, or model-specific
+evidence gates.
+
+On validation failure, preserve the worker handoff, classify the failure, and
+move it to bounded repair without blocking unrelated ready entries. Advance
+`[_] -> [x]` only after integrated validation and required completion-surface
+reconciliation, including the same-name Gantt projection.
+
+## Budgets And Cleanup
+
+Derive disk/log/process thresholds from repository/operator policy and host
+capacity. Defaults must be environment-overridable and visible in validate-only
+output. Measure allocated disk blocks, exclude symlinks, bound logs, and remove
+only stale roots not referenced by a live claim or durable handoff.
+
+Cleanup is idempotent and repository-scoped. On explicit stop or completion:
+
+- remove only the exact cron marker for this controller
+- stop scheduler processes and every task-local tmux server it owns
+- terminate surviving task-descended subprocesses without broad host-wide kills
+- preserve canonical source and accepted artifacts
+- remove controller runtime only after no live references remain
+- verify cron entries, scheduler processes, task processes, sockets, locks, and
+  runtime roots are absent
+
+Completion cleanup additionally requires zero `[ ]`, zero `[_]`, no pending
+handoff/integration/repair entry, all repository gates passing, and every
+required status surface reconciled.
+
+## Generated Validation
+
+Every generated or repaired controller must include tests proving:
+
+- validate-only creates no claim, tmux server, or worker process
+- Codex argv is interactive and cannot resolve to app-server or `codex exec`
+- each simultaneous claim has a distinct task root, tmux socket/session,
+  process identity, writable `CODEX_HOME`, thread, and goal
+- exactly one complete `/goal` is submitted per claim
+- bounded logical/service records create no standing TUI; persistent records
+  create exactly the one-to-one worker generations required by the specification
+- nested agents are rejected unless explicitly specified; when enabled, every
+  child independently consumes all applicable execution/turn/request caps
+- submission is impossible without atomic turn and request leases
+- each execution has at most one outstanding request
+- bounded terminal result stops the exact transport; a persistent result keeps
+  the same exact generation live until stop or failure
+- bounded post-terminal continuation is rejected, while authorized persistent
+  continuation remains attributed and inside request/in-flight caps
+- cron/watchdog never resumes non-admitted goals; persistent reconciliation
+  replaces only proved dead generations and never creates worker `N+1`
+- only fully authenticated claims count as live
+- delayed `goal_submitted` authentication promotes without duplicate launch
+- dead/mismatched startup is released after its bounded deadline
+- harvest occurs before prune and finished TUI servers are stopped
+- scheduler locks are not inherited by workers
+- caps and host admission prevent `N+1`
+- with `N` eligible worker claims, all limits admitting `N`, and
+  mock TUIs that remain live, one admission pump reaches exactly `N`
+  authenticated lanes; a persistent pool later restores exactly `N` after a
+  proved worker death without ever exposing `N+1`
+- request-rate and in-flight caps independently prevent request `R+1` even when
+  transport and logical caps have room
+- request-start storms, connection/in-flight excess, host pressure, and repeated
+  unauthorized continuations trip a fail-closed circuit breaker whose reset is
+  explicit and audited
+- every intentional underfill has a specific persisted dependency, conflict,
+  startup, host-resource, external-limit, route, or validator reason
+- exact terminal `Blueprint` -> `Gantt` naming preserves the complete prefix
+- the Gantt monitoring index covers every checklist ID exactly once, reflects
+  state transitions, rejects stale source/specification digests, and never
+  invents timing for unscheduled items
+- Gantt replacement is atomic and a completed tick cannot leave it stale
+- cleanup removes only controller-owned runtime and processes
+- two fixture repositories with different names, blueprint paths, languages,
+  validators, and route policies produce no cross-project constants
+
+Static validation scans executable launch/config surfaces for forbidden Codex
+subcommands and scans generated artifacts for unexplained absolute paths or
+known foreign project tokens. Negative prose documenting forbidden transports
+is allowed; executable command-shaped occurrences are not.
+
+## References
+
+- Read [references/execution-pattern.md](references/execution-pattern.md) when
+  implementing scheduler phases, ledgers, handoff, and concurrency.
+- Read [references/gate-rules.md](references/gate-rules.md) when implementing
+  generated validation and cleanup gates.
+- When composed with b3ehive looper behavior, follow
+  `../looper-cron-builder/references/b3ehive-bridge-contract.md` for leases,
+  evidence, ROI, and nested-run accounting. A nested execution run requires an
+  active parent lease, records its `ParentLeaseRef` in the `NestedRunLedger`,
+  and cannot write `[x]`; its output remains provisional for parent/Master
+  acceptance. Emit `looper_log`/`LooperLog`
+  evidence when execution reveals feedback about an `InstrumentObject` such as
+  a route, launcher, validator, scaffold, ledger, or this skill itself; name the
+  affected `TargetObject`. Logging feedback does not authorize instrument
+  mutation, which still requires the shared EvidenceLint, ROI, ParetoGate,
+  rollback, and Master acceptance lifecycle.
