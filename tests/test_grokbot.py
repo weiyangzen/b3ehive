@@ -47,7 +47,7 @@ class GrokbotTests(unittest.TestCase):
                 self.assertEqual(skill_md, (ROOT / "grokbot" / "skills" / name / "SKILL.md").read_text())
 
     def test_substrate_names_only_claude(self):
-        other = re.compile(r"codex -C|grok --always-approve|run_cursor_agent|opencode run|hermes chat|--permission-mode")
+        other = re.compile(r"codex -C|grok --always-approve|run_cursor_agent|opencode run|hermes chat|agy -p|\bpi -p|\bomp -p|--permission-mode")
         for skill in SKILLS:
             text = (ROOT / "grokbot" / "skills" / f"grokbot-{skill}" / "references" / "substrate-cron.md").read_text()
             self.assertIsNone(other.search(text))

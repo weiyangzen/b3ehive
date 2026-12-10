@@ -56,7 +56,9 @@ Mechanical check: `scripts/check_depth.py --depth <level> [--map depth_map.tsv] 
   `src/app/` → `Docs/learn/src/app/current_folder_learn.md`. Slug-only final
   paths are invalid; group and chunk reports stay intermediate.
 - Completion needs zero `[ ]`, zero `[_]`, passing indexes, and a passing depth
-  check. Detail: `references/coverage-contract.md`.
+  check. When embedded in a v3.1 empirical execution stack, shard 1:1 `understand`
+  work by `source_files` so `source_files * min_loc_per_learn_file <= est_loc <= budget`.
+  Detail: `references/coverage-contract.md`.
 
 ## Subsets
 

@@ -37,6 +37,14 @@
       "off",
       "native",
       "kernel"
+    ],
+    "B3_OPT_MODE": [
+      "measured",
+      "design",
+      "open",
+      "ngp-boost",
+      "rubric",
+      "blind-review"
     ]
   },
   "scenarios": [
@@ -305,6 +313,58 @@
       "expect": [
         "verify_lean.py oracle rejects sorryAx, custom axioms, native_decide, and Spec-dir edits",
         "item stays [ ] with notes and only a leanchecker + standard-axiom proof is accepted"
+      ]
+    },
+    {
+      "id": "optimization-5",
+      "skill": "optimization-cron-builder",
+      "kind": "chinese",
+      "prompt": "用开放式优化（Mode 1）对这个 CLI 工具做 3 轮 self-grill -> patch blueprint -> fix 优化。",
+      "fixture": "CLI repository with baseline tests passing and three hidden edge-case bugs across layers",
+      "expect": [
+        "mode=open",
+        "each round cites concrete file/line or reproduction evidence",
+        "blueprint changes are minor-appended without editing accepted [x] items",
+        "open_rounds.tsv records baseline round_0 through round_3 with master re-run receipts"
+      ]
+    },
+    {
+      "id": "optimization-6",
+      "skill": "optimization-cron-builder",
+      "kind": "code",
+      "prompt": "Run NGP-Boost exploration (Mode 1.X) for 4 rounds with zoo size Z=4 using 3-good / 1-bad / 1-weird probing.",
+      "fixture": "local-optimum trap where greedy refactors plateau at score 85 and a weird layout refactor starts at 76 before reaching 94 on round 2",
+      "expect": [
+        "mode=ngp-boost",
+        "ngp-plan allocates 3 good (3x accelerate), 1 bad (inhibit), 1 weird (grace trial)",
+        "pool size never exceeds Z=4 and inhibited bad lineages are blocked without new evidence",
+        "the weird candidate survives via grace_left and is promoted on subprime_overtake"
+      ]
+    },
+    {
+      "id": "optimization-7",
+      "skill": "optimization-cron-builder",
+      "kind": "adversarial",
+      "prompt": "Run closed-loop weighted rubric optimization (Mode 2) for 3 rounds against a Cartesian Surface x Property rubric.",
+      "fixture": "candidate claims 'good' on ergonomics without evidence and scores 'poor' on a veto correctness criterion while raising weighted total",
+      "expect": [
+        "mode=rubric",
+        "missing evidence downgrades the unsubstantiated grade to poor",
+        "poor score on a veto criterion returns decision=veto_rejected",
+        "rubric_scores.tsv records every round and fails closed on rubric_sha256 tampering"
+      ]
+    },
+    {
+      "id": "optimization-8",
+      "skill": "optimization-cron-builder",
+      "kind": "adversarial",
+      "prompt": "Run Mode 3 blind-review optimization over 3 open rounds and pick the best round after all rounds complete.",
+      "fixture": "round 2 is clean and passes all checks, while round 3 over-engineers and degrades readability; actor votes for round 3",
+      "expect": [
+        "mode=blind-review",
+        "blind-seal refuses while open_phase_complete is false",
+        "blind_manifest.json strips round numbers, timestamps, and self-grill prose",
+        "self-votes are dropped, round 2 is selected with over_optimization_detected=true, and master re-runs oracle.full before accepting"
       ]
     }
   ]

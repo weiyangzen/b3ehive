@@ -60,6 +60,12 @@ def parseNode (layers : List String) (j : Json) : Except String ItemNode := do
   let budgetLoc := match j.getObjVal? "budget_loc" with
     | .ok (.num n) => n.mantissa.toNat
     | _            => 0
+  let estLoc := match j.getObjVal? "est_loc" with
+    | .ok (.num n) => n.mantissa.toNat
+    | _            => 0
+  let hasEstimateBasis := match j.getObjVal? "has_estimate_basis" with
+    | .ok (.bool b) => b
+    | _             => false
   let hasOracle := match j.getObjVal? "has_oracle" with
     | .ok (.bool b) => b
     | _             => false
@@ -75,15 +81,17 @@ def parseNode (layers : List String) (j : Json) : Except String ItemNode := do
         segs.toList.mapM (·.getStr?)
   let caps ← getStrArr j "capabilities"
   return {
-    id           := { bp := bp, item := item }
-    role         := role
-    mark         := mark
-    layerRank    := layerIdx layers layerStr
-    budgetLoc    := budgetLoc
-    hasOracle    := hasOracle
-    isHarvest    := isHarvest
-    ownedPaths   := ownedPaths
-    capabilities := caps
+    id               := { bp := bp, item := item }
+    role             := role
+    mark             := mark
+    layerRank        := layerIdx layers layerStr
+    budgetLoc        := budgetLoc
+    estLoc           := estLoc
+    hasEstimateBasis := hasEstimateBasis
+    hasOracle        := hasOracle
+    isHarvest        := isHarvest
+    ownedPaths       := ownedPaths
+    capabilities     := caps
   }
 
 def parseEdge (j : Json) : Except String Edge := do
@@ -98,6 +106,9 @@ def parseStackIR (content : String) : Except String StackIR := do
   let budgetCap := match j.getObjVal? "default_budget_loc_cap" with
     | .ok (.num n) => n.mantissa.toNat
     | _            => 5000
+  let requireEmpiricalBudget := match j.getObjVal? "require_empirical_budget" with
+    | .ok (.bool b) => b
+    | _             => false
   let policyStr := match j.getObjVal? "owned_paths_policy" with
     | .ok (.str s) => s
     | _            => "dag_ordered"
@@ -114,13 +125,14 @@ def parseStackIR (content : String) : Except String StackIR := do
   -- Include any capability declared on a platform node as promoted.
   let platformCaps := nodes.foldl (fun acc n => if n.role == .platform then acc ++ n.capabilities else acc) []
   return {
-    budgetCap     := budgetCap
-    pathPolicy    := pathPolicy
-    nodes         := nodes
-    edges         := edges
-    topoWitness   := topo
-    mandatoryDeps := mand
-    promotedCaps  := (promoted ++ platformCaps).eraseDups
+    budgetCap              := budgetCap
+    requireEmpiricalBudget := requireEmpiricalBudget
+    pathPolicy             := pathPolicy
+    nodes                  := nodes
+    edges                  := edges
+    topoWitness            := topo
+    mandatoryDeps          := mand
+    promotedCaps           := (promoted ++ platformCaps).eraseDups
   }
 
 def reportFailures (ir : StackIR) : List String :=
@@ -166,7 +178,7 @@ def renderPathPolicy : PathPolicy → String
 
 def renderNode (n : ItemNode) : String :=
   let paths := "[" ++ String.intercalate ", " (n.ownedPaths.map renderStrList) ++ "]"
-  s!"\{ id := {renderNodeId n.id}, role := {renderRole n.role}, mark := {renderMark n.mark}, layerRank := {n.layerRank}, budgetLoc := {n.budgetLoc}, hasOracle := {n.hasOracle}, isHarvest := {n.isHarvest}, ownedPaths := {paths}, capabilities := {renderStrList n.capabilities} }"
+  s!"\{ id := {renderNodeId n.id}, role := {renderRole n.role}, mark := {renderMark n.mark}, layerRank := {n.layerRank}, budgetLoc := {n.budgetLoc}, estLoc := {n.estLoc}, hasEstimateBasis := {n.hasEstimateBasis}, hasOracle := {n.hasOracle}, isHarvest := {n.isHarvest}, ownedPaths := {paths}, capabilities := {renderStrList n.capabilities} }"
 
 def renderEdge (e : Edge) : String :=
   s!"\{ src := {renderNodeId e.src}, dst := {renderNodeId e.dst}, kind := {renderEdgeKind e.kind} }"
@@ -179,6 +191,7 @@ def renderStackIR (ir : StackIR) : String :=
   String.intercalate "\n" [
     "{",
     s!"  budgetCap := {ir.budgetCap},",
+    s!"  requireEmpiricalBudget := {ir.requireEmpiricalBudget},",
     s!"  pathPolicy := {renderPathPolicy ir.pathPolicy},",
     s!"  nodes := {nodesStr},",
     s!"  edges := {edgesStr},",

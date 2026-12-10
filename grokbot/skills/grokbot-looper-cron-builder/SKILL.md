@@ -7,7 +7,7 @@ description: Grokbot only. Subagents run only as claude --dangerously-skip-permi
 
 ## Grokbot Gate
 
-Grokbot build of `looper-cron-builder`, b3ehive 3.0.0.
+Grokbot build of `looper-cron-builder`, b3ehive 3.2.0.
 This section overrides every runner, platform, transport, and subagent rule in
 this skill and in its references.
 
@@ -18,8 +18,8 @@ Load:
   `unzip grokbot-looper-cron-builder-skill.zip -d ~/.claude/skills/`
 - Any other host stops here and loads nothing from this directory: Claude Code,
   a `claude` subagent that grokbot started, Codex, Cursor, Grok Build without
-  grokbot, opencode, OpenClaw, and Hermes. Those hosts use the base skill
-  `looper-cron-builder` instead.
+  grokbot, opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP. Those hosts
+  use the base skill `looper-cron-builder` instead.
 
 Subagent runtime:
 
@@ -36,9 +36,9 @@ Subagent runtime:
   ```
 
 - No other runtime: no Grok subagent or task tool, no `grok`, `codex`, Cursor,
-  opencode, OpenClaw, or Hermes worker, no Codex TUI transport, and no
-  `--permission-mode` flag. Where the body or a reference names another runner,
-  read this runtime.
+  opencode, OpenClaw, Hermes, Antigravity (`agy`), Pi (`pi`), or OMP (`omp`)
+  worker, no Codex TUI transport, and no `--permission-mode` flag. Where the
+  body or a reference names another runner, read this runtime.
 - A runner that does not start with `claude -p --dangerously-skip-permissions`
   fails closed with its value. A missing `claude` binary stops the run with
   `user_action_required`; there is no fallback.

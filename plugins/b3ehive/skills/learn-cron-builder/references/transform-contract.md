@@ -41,7 +41,7 @@ Examples:
 - REST API -> typed SDK
 - JSON schema v1 -> schema v2
 - legacy config -> new config
-- Codex/Claude/opencode/OpenClaw/Hermes asset conversion
+- Codex/Claude/opencode/OpenClaw/Hermes/Antigravity/Pi/OMP asset conversion
 
 Required contract files:
 
@@ -82,7 +82,7 @@ outputs.
 Common transform surfaces:
 
 - AI tool assets across Codex, Claude Code, Cursor, Grok Build, opencode,
-  OpenClaw, and Hermes.
+  OpenClaw, Hermes, Antigravity, Pi, and OMP.
 - Programming language or SDK transformations.
 - API, schema, runtime, configuration, or adapter transformations.
 - Generated support artifacts such as indexes, manifests, compatibility shims,
@@ -107,7 +107,7 @@ Validators:
 Generated learn crons must preserve the old runner and resource controls:
 
 - Use a configurable agent runner instead of hard-coding one CLI.
-- Support `B3EHIVE_AGENT_PLATFORM=codex|claude|cursor|grok|opencode|openclaw|hermes|auto`.
+- Support `B3EHIVE_AGENT_PLATFORM=codex|claude|cursor|grok|opencode|openclaw|hermes|antigravity|pi|omp|auto`.
 - Treat `B3EHIVE_AGENT_RUNNER` as authoritative when it is set.
 - Run `.cron/scripts/cron_space_guard.sh` or an equivalent helper before worker
   spawn.

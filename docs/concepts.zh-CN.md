@@ -12,7 +12,7 @@
 | 单轮方案比较、根因、审计、覆盖 | compete | 并行候选；oracle 优先择一，或去重取并集 |
 | 长程实现 | execution | 一份 blueprint 化为 DAG；worker 隔离；master 验收 |
 | 陌生代码、迁移、翻译、外部知识 | learn | 锁定 manifest 一一映射，或建 canon；深度可选是什么、如何做好、为什么 |
-| 更快、更小、更省、更简 | optimization | 冻结 oracle 下的串行测量比较，或设计研究 |
+| 更快、更小、更省、更简或更高质量 | optimization | 冻结 oracle 下的串行测量、设计研究、开放式自检（`open`）、NGP-Boost 非贪心探索池（`ngp-boost`）、加权 Rubric 封闭优化（`rubric`）或延后独立盲审（`blind-review`） |
 | 外挂 loop 粒度或共享治理 | looper | 挂到 item、metric 或 surface 的可选层 |
 
 五个 skill 是可选的编排，不是必经阶段。一个任务可以只用一个 skill，也可以

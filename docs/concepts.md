@@ -12,7 +12,7 @@ skill. This page explains the shared model.
 | one-round proposal comparison, root cause, audit, coverage | compete | parallel candidates, oracle-first selection, or a deduplicated union |
 | long implementation | execution | one blueprint as a DAG, isolated workers, master acceptance |
 | unknown code, migration, translation, outside knowledge | learn | a locked manifest mapped one to one, or a pinned canon; depth what, how, or why |
-| faster, smaller, cheaper, or cleaner | optimization | serial measured comparison under a frozen oracle, or design research |
+| faster, smaller, cheaper, cleaner, or higher quality | optimization | measured benchmark ratchet, design research, open self-grill (`open`), NGP-Boost non-greedy zoo (`ngp-boost`), closed weighted rubric (`rubric`), or deferred post-hoc blind review (`blind-review`) |
 | external loop granularity or shared governance | looper | an optional layer attached to an item, metric, or surface |
 
 The five skills are options, not required stages. A task can use one skill or a

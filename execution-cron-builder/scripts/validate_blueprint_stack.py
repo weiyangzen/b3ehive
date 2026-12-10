@@ -81,7 +81,32 @@ def parse_blueprint(path: pathlib.Path) -> dict:
     }
 
 
-def load_stack(manifest_path: pathlib.Path, repo_root: pathlib.Path) -> dict:
+def is_learn_1to1_path(norm_p: str) -> bool:
+    low = norm_p.lower()
+    if not (low == "docs/learn" or low.startswith("docs/learn/")):
+        return False
+    if low == "docs/learn/canon" or low.startswith("docs/learn/canon/"):
+        return False
+    if low.endswith(".md") or low.endswith(".tsv") or low.endswith(".json"):
+        return False
+    return True
+
+
+def distinct_scope_prefixes(owned_paths: list) -> set:
+    prefixes = set()
+    for p in owned_paths:
+        np = norm_path(p)
+        if not np:
+            continue
+        low = np.lower()
+        if low.startswith("verify/gates/") or low.startswith("docs/execution/"):
+            continue
+        segs = np.split("/")
+        prefixes.add("/".join(segs[: min(2, len(segs))]))
+    return prefixes
+
+
+def load_stack(manifest_path: pathlib.Path, repo_root: pathlib.Path, strict_budget: bool = False) -> dict:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     errors = []
     layers = manifest.get("layers", [])
@@ -91,6 +116,15 @@ def load_stack(manifest_path: pathlib.Path, repo_root: pathlib.Path) -> dict:
     if path_policy not in ("dag_ordered", "strict_disjoint"):
         errors.append(f"invalid owned_paths_policy '{path_policy}'")
         path_policy = "dag_ordered"
+    budget_enforcement = "empirical" if strict_budget else manifest.get("budget_enforcement", "cap_only")
+    if budget_enforcement not in ("cap_only", "empirical"):
+        errors.append(f"invalid budget_enforcement '{budget_enforcement}' (expected 'cap_only' or 'empirical')")
+        budget_enforcement = "cap_only"
+    min_loc_per_learn_file = int(manifest.get("min_loc_per_learn_file", 60))
+    if min_loc_per_learn_file <= 0:
+        errors.append(f"min_loc_per_learn_file must be > 0, got {min_loc_per_learn_file}")
+        min_loc_per_learn_file = 60
+    max_scope_prefixes = int(manifest.get("max_owned_prefixes_per_item", 8))
 
     bp_by_id, parsed = {}, []
     for entry in manifest.get("blueprints", []):
@@ -141,10 +175,42 @@ def load_stack(manifest_path: pathlib.Path, repo_root: pathlib.Path) -> dict:
                     errors.append(f"{bpid}#{iid}: missing required field '{req}'")
             if layers and f.get("layer", "") not in layer_rank:
                 errors.append(f"{bpid}#{iid}: missing or unknown layer '{f.get('layer', '')}'")
+            budget_loc = None
             if f.get("budget"):
                 bm = re.match(r"^loc<(\d+)$", f["budget"])
-                if not bm or int(bm.group(1)) > loc_cap:
+                if not bm or int(bm.group(1)) <= 0 or int(bm.group(1)) > loc_cap:
                     errors.append(f"{bpid}#{iid}: invalid or >loc<{loc_cap} budget '{f['budget']}'")
+                else:
+                    budget_loc = int(bm.group(1))
+            elif budget_enforcement == "empirical":
+                errors.append(f"{bpid}#{iid}: missing required field 'budget' under empirical budget_enforcement")
+
+            est_loc = None
+            if f.get("est_loc"):
+                em = re.match(r"^(\d+)$", f["est_loc"])
+                if not em or int(em.group(1)) <= 0:
+                    errors.append(f"{bpid}#{iid}: est_loc must be a positive integer, got '{f['est_loc']}'")
+                else:
+                    est_loc = int(em.group(1))
+                    if budget_loc is not None and est_loc > budget_loc:
+                        errors.append(
+                            f"{bpid}#{iid}: paper budget violation: est_loc ({est_loc}) > budget (loc<{budget_loc}); split item before claim"
+                        )
+                    elif est_loc > loc_cap:
+                        errors.append(
+                            f"{bpid}#{iid}: est_loc ({est_loc}) exceeds default_budget_loc_cap ({loc_cap}); split item before claim"
+                        )
+            elif budget_enforcement == "empirical":
+                errors.append(f"{bpid}#{iid}: missing required field 'est_loc' under empirical budget_enforcement")
+
+            basis = f.get("estimate_basis", "").strip()
+            has_valid_basis = len(basis) >= 12 and bool(re.search(r"(\d|/|@|×|\bx\b)", basis))
+            if budget_enforcement == "empirical" and not has_valid_basis:
+                errors.append(
+                    f"{bpid}#{iid}: missing or vague 'estimate_basis' (must cite concrete measured LOC, file count, or baseline path)"
+                )
+
+            norm_owned = []
             for p in parse_list(f.get("owned_paths", "")):
                 np = norm_path(p)
                 if not np:
@@ -152,7 +218,44 @@ def load_stack(manifest_path: pathlib.Path, repo_root: pathlib.Path) -> dict:
                 if np.startswith("/") or np == ".." or np.startswith("../") or "/../" in np:
                     errors.append(f"{bpid}#{iid}: owned_paths must be repo-relative: '{p}'")
                 else:
+                    norm_owned.append(np)
                     owned_records.append((np, bpid, iid))
+
+            is_learn_shard = (
+                f.get("learn_shard", "").lower() == "true"
+                or (f.get("learn_shard", "").lower() != "false" and any(is_learn_1to1_path(np) for np in norm_owned))
+            )
+            source_files = None
+            if f.get("source_files"):
+                sm = re.match(r"^(\d+)$", f["source_files"])
+                if not sm or int(sm.group(1)) <= 0:
+                    errors.append(f"{bpid}#{iid}: source_files must be a positive integer, got '{f['source_files']}'")
+                else:
+                    source_files = int(sm.group(1))
+                    floor_loc = source_files * min_loc_per_learn_file
+                    if est_loc is not None and est_loc < floor_loc:
+                        errors.append(
+                            f"{bpid}#{iid}: est_loc ({est_loc}) below learn floor {floor_loc} ({source_files} files * {min_loc_per_learn_file} LOC/file)"
+                        )
+                    if budget_loc is not None and floor_loc > budget_loc:
+                        errors.append(
+                            f"{bpid}#{iid}: learn shard too large: {source_files} files * {min_loc_per_learn_file} LOC/file = {floor_loc} > loc<{budget_loc}; split shard"
+                        )
+            elif budget_enforcement == "empirical" and is_learn_shard:
+                errors.append(
+                    f"{bpid}#{iid}: 1:1 learn shard requires 'source_files' count under empirical budget_enforcement"
+                )
+
+            if (
+                budget_enforcement == "empirical"
+                and f.get("teardown", "").lower() != "true"
+                and f.get("scaffolding", "").lower() != "true"
+            ):
+                prefixes = distinct_scope_prefixes(norm_owned)
+                if len(prefixes) > max_scope_prefixes:
+                    errors.append(
+                        f"{bpid}#{iid}: owned_paths spans {len(prefixes)} distinct scope prefixes (> {max_scope_prefixes}); split monolith or mark teardown/scaffolding"
+                    )
 
     adj, indeg, edges, bp_cross_deps = defaultdict(list), {n: 0 for n in all_nodes}, [], defaultdict(set)
     for (bpid, iid), (doc, it) in all_nodes.items():
@@ -253,6 +356,8 @@ def load_stack(manifest_path: pathlib.Path, repo_root: pathlib.Path) -> dict:
         "all_nodes": all_nodes,
         "edges": edges,
         "topo": topo if acyclic else [],
+        "budget_enforcement": budget_enforcement,
+        "min_loc_per_learn_file": min_loc_per_learn_file,
         "errors": errors,
     }
 
@@ -305,11 +410,16 @@ def check_boundaries(stack_data: dict, repo_root: pathlib.Path) -> list:
 
 def build_ir(stack_data: dict) -> dict:
     m = stack_data["manifest"]
+    budget_enforcement = stack_data.get("budget_enforcement", m.get("budget_enforcement", "cap_only"))
     nodes = []
     for bpid, iid in sorted(stack_data["all_nodes"]):
         doc, it = stack_data["all_nodes"][(bpid, iid)]
         f = it["fields"]
         bm = re.match(r"^loc<(\d+)$", f.get("budget", ""))
+        em = re.match(r"^(\d+)$", f.get("est_loc", ""))
+        sm = re.match(r"^(\d+)$", f.get("source_files", ""))
+        basis = f.get("estimate_basis", "").strip()
+        has_valid_basis = len(basis) >= 12 and bool(re.search(r"(\d|/|@|×|\bx\b)", basis))
         nodes.append(
             {
                 "blueprint_id": bpid,
@@ -318,6 +428,9 @@ def build_ir(stack_data: dict) -> dict:
                 "state": {" ": "open", "_": "submitted", "x": "accepted"}.get(it["mark"], "unknown"),
                 "layer": f.get("layer", ""),
                 "budget_loc": int(bm.group(1)) if bm else None,
+                "est_loc": int(em.group(1)) if em else None,
+                "has_estimate_basis": has_valid_basis,
+                "source_files": int(sm.group(1)) if sm else None,
                 "has_oracle": bool(f.get("oracle")),
                 "harvest": f.get("harvest", "").lower() == "true",
                 "owned_paths": [norm_path(p).split("/") for p in parse_list(f.get("owned_paths", "")) if norm_path(p)],
@@ -332,6 +445,9 @@ def build_ir(stack_data: dict) -> dict:
         "schema_version": "b3ehive-stack-ir/v1",
         "stack_id": m.get("stack_id", ""),
         "owned_paths_policy": m.get("owned_paths_policy", "dag_ordered"),
+        "budget_enforcement": budget_enforcement,
+        "require_empirical_budget": budget_enforcement == "empirical",
+        "min_loc_per_learn_file": stack_data.get("min_loc_per_learn_file", int(m.get("min_loc_per_learn_file", 60))),
         "default_budget_loc_cap": int(m.get("default_budget_loc_cap", 5000)),
         "layers": m.get("layers", []),
         "mandatory_leaf_deps": m.get("mandatory_leaf_deps", []),
@@ -353,6 +469,11 @@ def main(argv=None) -> int:
         sp = sub.add_parser(name)
         sp.add_argument("manifest", help="Path to blueprint_stack.json")
         sp.add_argument("--repo-root", help="Repository root (default: manifest directory)")
+        sp.add_argument(
+            "--strict-budget",
+            action="store_true",
+            help="Force empirical budget enforcement (est_loc <= budget <= cap, estimate_basis, learn source_files)",
+        )
         if name == "export-ir":
             sp.add_argument("-o", "--output", help="Output JSON path (default: stdout)")
 
@@ -362,7 +483,7 @@ def main(argv=None) -> int:
         print(f"ERROR: manifest not found: {mp}", file=sys.stderr)
         return 2
     repo_root = pathlib.Path(args.repo_root).resolve() if args.repo_root else mp.parent
-    data = load_stack(mp, repo_root)
+    data = load_stack(mp, repo_root, strict_budget=args.strict_budget)
 
     errs = list(data["errors"])
     if args.cmd == "boundaries":

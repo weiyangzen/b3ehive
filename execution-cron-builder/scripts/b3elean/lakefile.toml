@@ -1,5 +1,5 @@
 name = "b3elean"
-version = "3.0.0"
+version = "3.1.0"
 defaultTargets = ["B3ELean", "b3elean"]
 
 [[lean_lib]]

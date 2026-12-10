@@ -2,9 +2,9 @@
 
 [中文](multi-layer-and-anti-cartesian.zh-CN.md)
 
-b3ehive v3.0.0 adds minimal support for multi-layer blueprint stacks, Occam
+b3ehive v3.1.0 extends v3.0.0's multi-layer blueprint stacks, Occam
 anti-Cartesian factoring, and Lean 4 formal certification inside
-`formal/b3elean/`.
+`formal/b3elean/` with mechanical empirical LOC budgeting (`budget_enforcement: "empirical"`).
 
 ## Principle: Minimum Generative Complexity
 
@@ -44,6 +44,10 @@ bin/b3ehive validate export-ir blueprint_stack.json --repo-root . -o stack_ir.js
 5. Boundary direction (`leaf ↛ leaf`; `platform -> leaf` requires `harvest: true`)
    plus source scan for zero sibling and zero reverse imports.
 6. Rule-of-Two check on item `capability:` tags across leaves.
+7. Empirical LOC budget check (`budget_enforcement: "empirical"` / `--strict-budget`):
+   required `budget`, `est_loc` (`0 < est_loc <= budget <= cap`), concrete
+   `estimate_basis`, `source_files` learn-shard floor (`source_files * 60 <= est_loc <= budget`),
+   and scope-prefix monolith cap (`<= 8` unless `teardown: true` / `scaffolding: true`).
 
 ## Revisions
 

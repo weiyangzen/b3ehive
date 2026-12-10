@@ -217,6 +217,95 @@ class BlueprintStackTests(unittest.TestCase):
         )
         self.assertEqual(chk.returncode, 0, chk.stderr)
 
+    def test_v31_empirical_budget_rejects_paper_budgets_and_oversized_learn_shards(self):
+        # Enabling --strict-budget on a v3.0 fixture without est_loc / estimate_basis fails closed.
+        r_strict = run_v("stack", str(self.manifest), "--repo-root", str(self.tmp), "--strict-budget")
+        self.assertNotEqual(r_strict.returncode, 0)
+        self.assertIn("missing required field 'est_loc'", r_strict.stderr)
+        self.assertIn("missing or vague 'estimate_basis'", r_strict.stderr)
+
+        # Build a clean v3.1 empirical single-blueprint manifest.
+        emp = pathlib.Path(tempfile.mkdtemp())
+        (emp / "Docs").mkdir()
+        bp = emp / "Docs/Test_Blueprint.md"
+        bp.write_text(
+            """# Empirical Test
+```yaml
+blueprint_id: emp
+same_name_gantt: Test_Gantt.md
+stable_id_pattern: '^E-[0-9]{3}$'
+```
+- [ ] [E-001] Learn shard 1 (60 files)
+  - owned_paths: Docs/learn/shard1/, verify/gates/E-001.sh
+  - oracle: verify/gates/E-001.sh
+  - budget: loc<4500
+  - est_loc: 4200
+  - estimate_basis: 60 source files x 70 LOC/note = 4200 LOC
+  - source_files: 60
+  - layer: L1
+- [ ] [E-002] Core implementation
+  - depends_on: [E-001]
+  - owned_paths: src/core/, verify/gates/E-002.sh
+  - oracle: verify/gates/E-002.sh
+  - budget: loc<4000
+  - est_loc: 3200
+  - estimate_basis: reference src/core/ measured 3200 non-blank LOC
+  - layer: L2
+""",
+            encoding="utf-8",
+        )
+        mp = emp / "blueprint_stack.json"
+        mp.write_text(
+            json.dumps(
+                {
+                    "schema_version": "b3ehive-blueprint-stack/v1",
+                    "stack_id": "emp-v31",
+                    "owned_paths_policy": "dag_ordered",
+                    "budget_enforcement": "empirical",
+                    "min_loc_per_learn_file": 60,
+                    "default_budget_loc_cap": 5000,
+                    "layers": ["L1", "L2"],
+                    "blueprints": [{"blueprint_id": "emp", "role": "master", "path": "Docs/Test_Blueprint.md"}],
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        ok = run_v("stack", str(mp), "--repo-root", str(emp))
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+
+        ir_r = run_v("export-ir", str(mp), "--repo-root", str(emp))
+        self.assertEqual(ir_r.returncode, 0, ir_r.stderr)
+        ir = json.loads(ir_r.stdout)
+        self.assertTrue(ir["require_empirical_budget"])
+        self.assertEqual(ir["nodes"][0]["est_loc"], 4200)
+        self.assertTrue(ir["nodes"][0]["has_estimate_basis"])
+        self.assertEqual(ir["nodes"][0]["source_files"], 60)
+
+        g = subprocess.run(
+            [str(ROOT / "bin/b3ehive"), "gantt", str(mp), "--repo-root", str(emp)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(g.returncode, 0, g.stderr)
+        gantt_txt = (emp / "Docs/Test_Gantt.md").read_text(encoding="utf-8")
+        self.assertIn("Total Est LOC: **7,400**", gantt_txt)
+        self.assertIn("4,200 / loc<4500", gantt_txt)
+
+        # Tamper 1: paper budget (est_loc > budget)
+        bp.write_text(bp.read_text(encoding="utf-8").replace("est_loc: 3200", "est_loc: 4500"), encoding="utf-8")
+        r_paper = run_v("stack", str(mp), "--repo-root", str(emp))
+        self.assertNotEqual(r_paper.returncode, 0)
+        self.assertIn("paper budget violation", r_paper.stderr)
+
+        # Tamper 2: oversized 1:1 learn shard (386 files in loc<4500)
+        bp.write_text(
+            bp.read_text(encoding="utf-8").replace("est_loc: 4500", "est_loc: 3200").replace("source_files: 60", "source_files: 386"),
+            encoding="utf-8",
+        )
+        r_learn = run_v("stack", str(mp), "--repo-root", str(emp))
+        self.assertNotEqual(r_learn.returncode, 0)
+        self.assertIn("learn shard too large", r_learn.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

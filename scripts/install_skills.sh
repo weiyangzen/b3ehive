@@ -20,9 +20,9 @@ DEPRECATED_SKILLS=(
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/install_skills.sh [--target codex|claude|cursor|grok|opencode|openclaw|hermes|both|all|grokbot] [--scope user|project] [--project-dir PATH] [--link] [--dry-run]
+Usage: scripts/install_skills.sh [--target codex|claude|cursor|grok|opencode|openclaw|hermes|antigravity|agy|pi|omp|both|all|grokbot] [--scope user|project] [--project-dir PATH] [--link] [--dry-run]
 
-Installs b3ehive's five portable SKILL.md directories for Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw, Hermes, or all supported targets.
+Installs b3ehive's five portable SKILL.md directories for Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, OMP, or all supported targets.
 
 --target grokbot installs the grokbot-only set the way grokbot does:
 `unzip grokbot/grokbot-<skill>-skill.zip -d ~/.claude/skills/`. Only grokbot
@@ -45,6 +45,9 @@ Install roots:
   opencode user:     ~/.config/opencode/skills
   OpenClaw user:      ~/.openclaw/skills
   Hermes user:        ~/.hermes/skills
+  Antigravity user:   ~/.gemini/config/skills
+  Pi user:            ~/.pi/agent/skills
+  OMP user:           ~/.omp/agent/skills
   Codex project:     <project-dir>/.codex/skills
   Claude project:    <project-dir>/.claude/skills
   Cursor project:    <project-dir>/.cursor/skills
@@ -52,6 +55,9 @@ Install roots:
   opencode project:  <project-dir>/.opencode/skills
   OpenClaw project:   <project-dir>/skills
   Hermes project:     <project-dir>/skills
+  Antigravity project: <project-dir>/.agents/skills
+  Pi project:         <project-dir>/.pi/skills
+  OMP project:        <project-dir>/.omp/skills
   grokbot user:       ~/.claude/skills (grokbot-* names only)
   grokbot project:    <project-dir>/.claude/skills (grokbot-* names only)
 USAGE
@@ -98,9 +104,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$target" in
-  codex|claude|cursor|grok|opencode|openclaw|hermes|both|all|grokbot) ;;
+  codex|claude|cursor|grok|opencode|openclaw|hermes|antigravity|agy|pi|omp|both|all|grokbot) ;;
   *)
-    echo "--target must be codex, claude, cursor, grok, opencode, openclaw, hermes, both, all, or grokbot" >&2
+    echo "--target must be codex, claude, cursor, grok, opencode, openclaw, hermes, antigravity (agy), pi, omp, both, all, or grokbot" >&2
     exit 2
     ;;
 esac
@@ -137,6 +143,9 @@ install_root() {
       opencode) printf '%s\n' "${XDG_CONFIG_HOME:-${HOME}/.config}/opencode/skills" ;;
       openclaw) printf '%s\n' "${OPENCLAW_SKILLS_HOME:-${HOME}/.openclaw/skills}" ;;
       hermes) printf '%s\n' "${HERMES_SKILLS_HOME:-${HOME}/.hermes/skills}" ;;
+      antigravity|agy) printf '%s\n' "${ANTIGRAVITY_SKILLS_HOME:-${HOME}/.gemini/config/skills}" ;;
+      pi) printf '%s\n' "${PI_SKILLS_HOME:-${HOME}/.pi/agent/skills}" ;;
+      omp) printf '%s\n' "${OMP_SKILLS_HOME:-${HOME}/.omp/agent/skills}" ;;
     esac
   else
     case "$platform" in
@@ -147,6 +156,9 @@ install_root() {
       opencode) printf '%s\n' "${project_dir}/.opencode/skills" ;;
       openclaw) printf '%s\n' "${project_dir}/skills" ;;
       hermes) printf '%s\n' "${project_dir}/skills" ;;
+      antigravity|agy) printf '%s\n' "${project_dir}/.agents/skills" ;;
+      pi) printf '%s\n' "${project_dir}/.pi/skills" ;;
+      omp) printf '%s\n' "${project_dir}/.omp/skills" ;;
     esac
   fi
 }
@@ -231,8 +243,11 @@ case "$target" in
   opencode) platforms=(opencode) ;;
   openclaw) platforms=(openclaw) ;;
   hermes) platforms=(hermes) ;;
+  antigravity|agy) platforms=(antigravity) ;;
+  pi) platforms=(pi) ;;
+  omp) platforms=(omp) ;;
   both) platforms=(codex claude) ;;
-  all) platforms=(codex claude cursor grok opencode openclaw hermes) ;;
+  all) platforms=(codex claude cursor grok opencode openclaw hermes antigravity pi omp) ;;
   grokbot) install_grokbot; exit 0 ;;
 esac
 

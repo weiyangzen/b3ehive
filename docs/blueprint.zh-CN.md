@@ -17,6 +17,8 @@ blueprint 是权威来源。Gantt 或 todo 视图只是只读投影。
   - oracle: verify/gates/ITEM-030.sh
   - tier: T1
   - budget: loc<5000
+  - est_loc: 3400
+  - estimate_basis: 参考模块 src/hal/ 实测约 3400 非空 LOC
   - canon: [A2, SPEC-12§4.4]
 ```
 
@@ -27,7 +29,10 @@ blueprint 是权威来源。Gantt 或 todo 视图只是只读投影。
 | `depends_on` | 否 | 依赖；`other#ID` 指向他份 blueprint，只阻验收 |
 | `owned_paths` | 否 | worker 唯一可改路径 |
 | `tier` | 否 | `[x]` 所需证据层；不足者止于 `[_]` |
-| `budget` | 否 | 体量上限；估算超限者认领前先拆 |
+| `budget` | empirical 必填 | 体量上限（`loc<N <= cap`）；v3.1 `budget_enforcement: "empirical"` 下必填 |
+| `est_loc` | empirical 必填 | 实证估算非空 LOC（`0 < est_loc <= budget`），机械防纸面预算 |
+| `estimate_basis` | empirical 必填 | 实测依据（参考基线 LOC、文件数或具体源码路径） |
+| `source_files` | 1:1 learn 分片必填 | 1:1 `Docs/learn/` 分片源文件数，校验 `source_files * min_loc_per_learn_file <= est_loc <= budget` |
 | `canon` | 否 | 约束本条设计的 canon id |
 | `layer` | 否 | 严格层门：下层先闭 |
 

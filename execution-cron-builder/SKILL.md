@@ -64,6 +64,8 @@ One file holds requirements and the checklist:
   - oracle: verify/gates/ID.sh
   - tier: T1
   - budget: loc<5000
+  - est_loc: 3400
+  - estimate_basis: measured reference module (~3400 non-blank LOC)
   - canon: [A2]
 ```
 
@@ -71,7 +73,11 @@ One file holds requirements and the checklist:
 - `other#ID` points into another blueprint and blocks acceptance, not work.
 - Reject duplicate ids, missing dependencies, cycles, unknown marks, and chains
   inferred from document order. When layers exist, close lower layers first.
-- Split an item whose estimate exceeds its budget before anyone claims it.
+- Under `budget_enforcement: "empirical"` (v3.1 default), every item declares
+  `budget`, `est_loc` (`0 < est_loc <= budget <= cap`), and `estimate_basis`
+  citing measured repo/reference LOC or `source_files` shard count; 1:1 `learn`
+  shards must satisfy `source_files * min_loc_per_learn_file <= est_loc <= budget`.
+  Split oversized monoliths before anyone claims them; paper budgets fail validation.
 - Regenerate the read-only same-name Gantt projection
   (`<name>_Blueprint.<ext>` → `<name>_Gantt.<ext>`) every tick and never parse
   it back. Rules: `references/execution-pattern.md` §2.

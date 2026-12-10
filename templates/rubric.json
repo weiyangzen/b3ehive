@@ -1,0 +1,98 @@
+{
+  "schema": "b3ehive.rubric.v1",
+  "title": "Weighted Cartesian Rubric Template (Surface x Property)",
+  "axes": [
+    {
+      "name": "Surface",
+      "values": ["core", "cli"]
+    },
+    {
+      "name": "Property",
+      "values": ["correctness", "latency", "ergonomics"]
+    }
+  ],
+  "excluded_cells": [
+    {
+      "axis_tuple": ["cli", "latency"],
+      "reason": "DECIDE exclude cli.latency because interactive CLI startup is covered under core.latency; else restore with weight 0.1"
+    }
+  ],
+  "grade_scale": {
+    "good": 1.0,
+    "mid": 0.5,
+    "poor": 0.0
+  },
+  "target_score": 90.0,
+  "criteria": [
+    {
+      "id": "core.correctness",
+      "title": "Core x Correctness",
+      "axis_tuple": ["core", "correctness"],
+      "weight": 0.35,
+      "check_type": "gate",
+      "oracle": "make test",
+      "veto": true,
+      "anchors": {
+        "good": "All unit, property, and regression tests pass on fresh inputs with zero skipped guards.",
+        "mid": "Primary path passes, but non-critical edge cases remain untested.",
+        "poor": "Any test fails, regresses, or lacks a verification receipt."
+      }
+    },
+    {
+      "id": "core.latency",
+      "title": "Core x Latency",
+      "axis_tuple": ["core", "latency"],
+      "weight": 0.25,
+      "check_type": "gate",
+      "oracle": "./scripts/bench.sh --fresh",
+      "veto": false,
+      "anchors": {
+        "good": "Paired trials beat baseline with confidence interval excluding zero and p95 below target.",
+        "mid": "Improves median latency, but p95 target is not yet met.",
+        "poor": "No measured gain, interval crosses zero, or latency regresses."
+      }
+    },
+    {
+      "id": "core.ergonomics",
+      "title": "Core x Ergonomics",
+      "axis_tuple": ["core", "ergonomics"],
+      "weight": 0.15,
+      "check_type": "review",
+      "oracle": "review:core-api-clarity",
+      "veto": false,
+      "anchors": {
+        "good": "Public types, error paths, and docs are concise, consistent, and verified by a non-author reviewer.",
+        "mid": "Core API works, but error messages or docs need minor cleanup.",
+        "poor": "Confusing interfaces, silent failures, or missing reviewer evidence."
+      }
+    },
+    {
+      "id": "cli.correctness",
+      "title": "CLI x Correctness",
+      "axis_tuple": ["cli", "correctness"],
+      "weight": 0.15,
+      "check_type": "gate",
+      "oracle": "./scripts/test_cli.sh",
+      "veto": true,
+      "anchors": {
+        "good": "All exit codes, flags, and error outputs match the contract under smoke and edge tests.",
+        "mid": "Common flags pass, but error exit codes are inconsistent.",
+        "poor": "CLI crashes, silently drops flags, or lacks test receipts."
+      }
+    },
+    {
+      "id": "cli.ergonomics",
+      "title": "CLI x Ergonomics",
+      "axis_tuple": ["cli", "ergonomics"],
+      "weight": 0.10,
+      "check_type": "review",
+      "oracle": "review:cli-help-and-errors",
+      "veto": false,
+      "anchors": {
+        "good": "Help text, examples, and actionable error messages require zero source inspection.",
+        "mid": "Help text is accurate, but one or more error messages omit recovery steps.",
+        "poor": "Stale help output, raw tracebacks, or unverified claims."
+      }
+    }
+  ]
+}
