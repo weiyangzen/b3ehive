@@ -6,8 +6,8 @@ For installation and a first call, read [Getting Started](getting-started.md).
 
 b3ehive skills use the portable `SKILL.md` directory contract. The same skill
 directories can be installed for Codex, Claude Code, Cursor, Grok Build,
-opencode, OpenClaw, and Hermes without maintaining separate copies of the skill
-body.
+opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP without maintaining
+separate copies of the skill body.
 
 ## Supported Targets
 
@@ -20,6 +20,9 @@ body.
 | opencode | `~/.config/opencode/skills/<skill>/SKILL.md` | `.opencode/skills/<skill>/SKILL.md` | Mention the skill by name or reference its skill path in a prompt |
 | OpenClaw | `~/.openclaw/skills/<skill>/SKILL.md` | `skills/<skill>/SKILL.md` | `openclaw skills info <skill>` or mention the skill by name |
 | Hermes | `~/.hermes/skills/<skill>/SKILL.md` | `skills/<skill>/SKILL.md` | Mention the skill by name in Hermes chat |
+| Antigravity (`agy`) | `~/.gemini/config/skills/<skill>/SKILL.md` | `.agents/skills/<skill>/SKILL.md` | Mention the skill by name or load `plugins/b3ehive/` as a native plugin |
+| Pi (`pi`) | `~/.pi/agent/skills/<skill>/SKILL.md` | `.pi/skills/<skill>/SKILL.md` | Mention the skill by name or pass `--skill <path>` to `pi` |
+| OMP (`omp`) | `~/.omp/agent/skills/<skill>/SKILL.md` | `.omp/skills/<skill>/SKILL.md` | Invoke `/skill:<name>` or mention the skill by name in `omp` |
 
 opencode does not require a different skill body for this repository. It uses
 the same `SKILL.md` directory shape and recognizes frontmatter such as `name`
@@ -50,8 +53,15 @@ pass `--always-approve`; `grok -p`, `grok agent stdio`, and `grok agent serve`
 start in ask unless that flag or `_meta.yoloMode` is set.
 
 The repository root `SKILL.md` is the b3ehive skill index. Install the five skill
-directories for Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw, and
-Hermes.
+directories for Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw,
+Hermes, Antigravity, Pi, and OMP.
+
+Antigravity (`agy`) discovers global skills under `~/.gemini/config/skills/` and
+project skills under `.agents/skills/`, and also recognizes `plugins/b3ehive/`
+as a native plugin bundle via `plugins/b3ehive/plugin.json`. Pi (`pi-coding-agent`)
+and OMP (`oh-my-pi`) consume the same `SKILL.md` directory contract from
+`~/.pi/agent/skills/` (`.pi/skills/`) and `~/.omp/agent/skills/` (`.omp/skills/`),
+and run headlessly with `-p --no-session`.
 
 The full Codex worker contract lives in
 `execution-cron-builder/references/transport-codex-tui.md`; runner selection and
@@ -179,13 +189,39 @@ hermes chat --toolsets "${HERMES_TOOLSETS:-skills,terminal}" \
   -q "$(cat "{prompt_file}")" > "{output_file}"
 ```
 
+Default Antigravity (`agy`) runner:
+
+```bash
+(cd "{workspace}" && agy -p --dangerously-skip-permissions \
+  ${AGY_MODEL:+--model "$AGY_MODEL"} \
+  --add-dir "{workspace}" "$(cat "{prompt_file}")") > "{output_file}"
+```
+
+Default Pi (`pi`) runner:
+
+```bash
+(cd "{workspace}" && pi -p --no-session \
+  ${PI_MODEL:+--model "$PI_MODEL"} \
+  ${PI_THINKING:+--thinking "$PI_THINKING"} \
+  "$(cat "{prompt_file}")") > "{output_file}"
+```
+
+Default OMP (`omp`) runner:
+
+```bash
+(cd "{workspace}" && omp -p --no-session \
+  ${OMP_MODEL:+--model "$OMP_MODEL"} \
+  ${OMP_THINKING:+--thinking "$OMP_THINKING"} \
+  "$(cat "{prompt_file}")") > "{output_file}"
+```
+
 Generated cron guards may expose these settings:
 
-| Shared setting | Codex setting | Claude Code setting | Cursor setting | Grok Build setting | opencode setting | OpenClaw setting | Hermes setting |
-|---|---|---|---|---|---|---|---|
-| `B3EHIVE_AGENT_PLATFORM=codex|claude|cursor|grok|opencode|openclaw|hermes` | `CODEX_MODEL` | `CLAUDE_MODEL` | `CURSOR_API_KEY` | `GROK_MODEL` | `OPENCODE_MODEL` | `OPENCLAW_AGENT` | `HERMES_MODEL` |
-| `B3EHIVE_AGENT_RUNNER` | `CODEX_REASONING_EFFORT` | `CLAUDE_EFFORT` | `CURSOR_MODEL` | `GROK_EFFORT` | `OPENCODE_VARIANT` | `OPENCLAW_THINKING` | `HERMES_TOOLSETS` |
-| `B3EHIVE_AGENT_WORKSPACE` | `CODEX_SERVICE_TIER` | `CLAUDE_PERMISSION_MODE` | | | `OPENCODE_AGENT` | `OPENCLAW_PROFILE` | `HERMES_SKILLS` |
+| Shared setting | Codex / Claude / Cursor / Grok | opencode / OpenClaw / Hermes | Antigravity / Pi / OMP |
+|---|---|---|---|
+| `B3EHIVE_AGENT_PLATFORM=codex\|claude\|cursor\|grok\|opencode\|openclaw\|hermes\|antigravity\|pi\|omp` | `CODEX_MODEL`, `CLAUDE_MODEL`, `CURSOR_MODEL`, `GROK_MODEL` | `OPENCODE_MODEL`, `OPENCLAW_AGENT`, `HERMES_MODEL` | `AGY_MODEL`, `PI_MODEL`, `OMP_MODEL` |
+| `B3EHIVE_AGENT_RUNNER` | `CODEX_REASONING_EFFORT`, `CLAUDE_EFFORT`, `CURSOR_API_KEY`, `GROK_EFFORT` | `OPENCODE_VARIANT`, `OPENCLAW_THINKING`, `HERMES_TOOLSETS` | `PI_THINKING`, `OMP_THINKING` |
+| `B3EHIVE_AGENT_WORKSPACE` | `CODEX_SERVICE_TIER`, `CLAUDE_PERMISSION_MODE` | `OPENCODE_AGENT`, `OPENCLAW_PROFILE`, `HERMES_SKILLS` | `ANTIGRAVITY_SKILLS_HOME`, `PI_SKILLS_HOME`, `OMP_SKILLS_HOME` |
 
 When a user explicitly sets `B3EHIVE_AGENT_RUNNER`, generated cron code should
 use it as the authoritative command template for non-Codex platforms and print
@@ -197,8 +233,8 @@ bypass the required task-local tmux + interactive TUI + `/goal` transport.
 - Keep each skill as a directory containing `SKILL.md` plus optional
   `references/`, `scripts/`, `templates/`, and `agents/` files.
 - Keep YAML frontmatter with at least `name` and `description`; Codex,
-  Claude Code, Cursor, Grok Build, opencode, OpenClaw, and Hermes can discover
-  or reuse that shape.
+  Claude Code, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi,
+  and OMP can discover or reuse that shape.
 - Keep frontmatter portable. Avoid nested YAML that OpenClaw's conservative
   parser may skip; use package metadata or documented single-line metadata
   fields for platform-specific data.
@@ -208,6 +244,7 @@ bypass the required task-local tmux + interactive TUI + `/goal` transport.
 - Use "agent runner" for generic orchestration text. Codex templates use the
   interactive `codex` TUI in task-local tmux; other platform templates may use
   `claude -p`, `scripts/run_cursor_agent.py`, `grok --always-approve`,
-  `opencode run`, `openclaw agent`, or `hermes chat`.
+  `opencode run`, `openclaw agent`, `hermes chat`, `agy -p`, `pi -p`, or
+  `omp -p`.
 - For cleanup gates, check for a live process matching the selected runner,
   not only for a `codex` process.

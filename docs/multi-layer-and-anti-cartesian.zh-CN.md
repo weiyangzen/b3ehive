@@ -2,7 +2,7 @@
 
 [English](multi-layer-and-anti-cartesian.md)
 
-b3ehive v3.0.0 在原仓库内提供多层 `blueprint` 栈、奥卡姆反笛卡尔最小拆解，以及位于 `formal/b3elean/` 的 Lean 4 形式化校验能力。
+b3ehive v3.1.0 在 v3.0.0 多层 `blueprint` 栈、奥卡姆反笛卡尔最小拆解与 `formal/b3elean/` Lean 4 形式化校验的基础上，新增机械化的实证 LOC 预算门禁（`budget_enforcement: "empirical"`）。
 
 ## 原则：最低生成式复杂度（奥卡姆剃刀）
 
@@ -36,6 +36,7 @@ bin/b3ehive validate export-ir blueprint_stack.json --repo-root . -o stack_ir.js
 4. 跨蓝图 `[x]` 验收传递闭包成立。
 5. 边界单向（禁 `leaf -> leaf`、`platform -> leaf` 需 `harvest: true`）+ 源码零同层导入与零中台反向依赖扫描。
 6. 跨 `leaf` 条目 `capability:` 满二晋升检查。
+7. 实证 LOC 预算检查（`budget_enforcement: "empirical"` 或 `--strict-budget`）：强制必填 `budget`、`est_loc`（`0 < est_loc <= budget <= cap`）与可验证 `estimate_basis`，1:1 `Docs/learn/` 分片强制 `source_files * 60 <= est_loc <= budget`，并拦下跨越过多无关路径前缀的未拆单体。
 
 ## 多代修订
 

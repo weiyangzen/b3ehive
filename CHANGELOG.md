@@ -1,5 +1,66 @@
 # Changelog
 
+## 3.2.0 — 2026-12-10
+
+- Major `optimization-cron-builder` upgrade adding four iterative optimization
+  modes alongside existing `measured` and `design` modes:
+  - **Mode 1 (`open`)**: open-ended `self-grill -> patch blueprint (minor-append) -> fix -> master re-run`
+    loop for `N` rounds with `open_rounds.tsv` ledger (`references/open-and-blind-mode.md`).
+  - **Mode 1.X (`ngp-boost`)**: open-ended Non-Greedy Probing Boost extending
+    Mode 1 with a bounded candidate pool / zoo of size `Z` and a
+    `3-good (3x accelerate) / 1-bad (inhibit & contrastive repulsion) / 1-weird (bounded trial + grace)`
+    probing batch per round (`references/ngp-boost-mode.md`).
+  - **Mode 2 (`rubric`)**: closed-loop optimization against a frozen weighted
+    rubric (optionally generated from a Cartesian product of orthogonal axes
+    with explicit `excluded_cells`), graded `good` / `mid` / `poor` (`好`/`中`/`差`)
+    with mandatory evidence citations, `veto` gates, and per-round score
+    trajectory tracking in `rubric_scores.tsv` (`references/rubric-mode.md`,
+    `templates/rubric.json`).
+  - **Mode 3 (`blind-review`)**: deferred post-hoc blind-review optimization on
+    top of Mode 1 — runs all `N` open rounds untouched, seals every round's
+    snapshot, and only after `open_phase_complete: true` anonymizes and runs
+    independent non-author blind review across all rounds to pick the true
+    winner and catch late-round over-optimization (`references/open-and-blind-mode.md`).
+- Mechanical optimization engine (`optimization-cron-builder/scripts/optimization_modes.py`,
+  wired into `bin/b3ehive optimize <ngp-init|ngp-plan|ngp-update|rubric-cartesian|rubric-validate|rubric-score|blind-seal|blind-unseal>`).
+- First-class platform compatibility for **Antigravity (`agy`)**, **Pi (`pi`)**,
+  and **OMP (`omp` / Oh My Pi)** across `scripts/install_skills.sh` (`--target antigravity|agy|pi|omp|all`,
+  user roots `~/.gemini/config/skills`, `~/.pi/agent/skills`, `~/.omp/agent/skills`
+  and project roots `.agents/skills`, `.pi/skills`, `.omp/skills`), `bin/b3ehive doctor`,
+  `core/substrate-cron.md`, `config.yaml`, `core/grokbot-gate.md`, `package.json`,
+  `plugins/b3ehive/plugin.json` (native Antigravity plugin manifest), and
+  `tests/test_platforms.py`.
+- Added unit tests (`tests/test_optimization_modes.py`, `tests/test_platforms.py`),
+  eval scenarios (`optimization-5`..`optimization-8` in `evals/scenarios.json`),
+  synced Codex/Antigravity plugin, grokbot builds, and bilingual docs (`README`,
+  `docs/agent-platforms`, `docs/getting-started`, `docs/skill-selection`,
+  `docs/concepts`).
+
+## 3.1.0 — 2026-12-05
+
+- Empirical LOC budgeting & anti-paper-budget gate (`budget_enforcement: "empirical"`,
+  plus `--strict-budget` CLI override): closes the v3.0.0 loophole where an item
+  could declare a paper `budget: loc<4800` on an unsplit 20k+ LOC monolith or
+  300+ file 1:1 `learn` sweep and pass stack validation.
+- New checked blueprint item fields in `execution-cron-builder/scripts/validate_blueprint_stack.py`:
+  - `budget: loc<N>` becomes required (`0 < N <= default_budget_loc_cap`).
+  - `est_loc: <N>` becomes required (`0 < est_loc <= budget_loc <= cap`).
+  - `estimate_basis: <citation>` becomes required (must cite measured baseline
+    LOC, file count, or concrete path anchor).
+  - `source_files: <N>` becomes required on 1:1 `Docs/learn/` shards (excluding
+    `canon/`), enforcing `source_files * min_loc_per_learn_file <= est_loc <= budget_loc`
+    (default `min_loc_per_learn_file = 60`).
+  - Scope-breadth monolith check rejects non-teardown / non-scaffolding items
+    spanning `> max_owned_prefixes_per_item` (default `8`) distinct path prefixes.
+- Lean 4 formal specification (`formal/b3elean/` & bundled `scripts/b3elean/`):
+  extends `ItemNode` (`estLoc`, `hasEstimateBasis`) and `StackIR`
+  (`requireEmpiricalBudget`), strengthening `ItemsBounded` and
+  `checkItemsBounded_sound` to certify `0 < estLoc ≤ budgetLoc ≤ budgetCap`
+  under empirical mode while staying backward-compatible with v3.0.0 `cap_only` IR.
+- Read-only Gantt projection (`render_stack_gantt.py`): displays `Est / Budget`
+  per item and total estimated LOC in the header.
+- Updated templates, docs, skills, Codex plugin, grokbot set, and unit tests to 3.1.0.
+
 ## 3.0.0 — 2026-11-28
 
 - Multi-layer blueprint stacks: support three-tier `master` / `platform` /

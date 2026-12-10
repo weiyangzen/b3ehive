@@ -16,3 +16,12 @@ Origin: a90ad1a (disk guards), d04c918 (output discipline).
 ## 2.2.0
 
 `B3_STATS` statistics rule, toolchain-closure identity, direction and lineage columns.
+
+## 3.2.0
+
+Added four iterative optimization modes alongside `measured` and `design`:
+- Mode 1 (`open`): `self-grill -> patch blueprint -> fix` across `N` rounds (`references/open-and-blind-mode.md`).
+- Mode 1.X (`ngp-boost`): Non-Greedy Probing Boost (`3-good [3x accelerate] / 1-bad [inhibit] / 1-weird [grace trial]`) over a bounded candidate zoo of size `Z` (`references/ngp-boost-mode.md`).
+- Mode 2 (`rubric`): closed-loop weighted rubric (with optional Cartesian product construction) and `good`/`mid`/`poor` evidence-backed scoring (`references/rubric-mode.md`).
+- Mode 3 (`blind-review`): deferred post-hoc anonymized blind review across all Mode 1 rounds after open optimization ends (`references/open-and-blind-mode.md`).
+- Mechanical CLI engine in `scripts/optimization_modes.py` (exposed as `bin/b3ehive optimize`).

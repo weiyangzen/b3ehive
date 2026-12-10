@@ -2,8 +2,8 @@
   "name": "b3ehive",
   "slug": "b3ehive",
   "displayName": "b3ehive - Five Swarm Skills",
-  "version": "3.0.0",
-  "description": "Five portable agent swarm skills for Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw, and Hermes: compete, execution, learn, optimization, and looper, with multi-layer stacks, Occam anti-Cartesian factoring, and Lean 4 formal verification.",
+  "version": "3.2.0",
+  "description": "Five portable agent swarm skills for Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP: compete, execution, learn, optimization (measured, design, open, ngp-boost, rubric, blind-review), and looper, with multi-layer stacks, Occam anti-Cartesian factoring, and Lean 4 formal verification.",
   "author": "weiyangzen",
   "license": "MIT",
   "homepage": "https://github.com/weiyangzen/b3ehive",
@@ -23,6 +23,12 @@
     "grok-build",
     "opencode",
     "hermes",
+    "antigravity",
+    "agy",
+    "pi",
+    "pi-coding-agent",
+    "omp",
+    "oh-my-pi",
     "skill",
     "multi-agent",
     "competition",
@@ -46,7 +52,11 @@
     "multi-layer-blueprint",
     "anti-cartesian",
     "lean4",
-    "formal-verification"
+    "formal-verification",
+    "self-grill",
+    "non-greedy-probing",
+    "rubric",
+    "blind-review"
   ],
   "engines": {
     "openclaw": ">=2026.2.0"
@@ -167,6 +177,40 @@
       "looper-cron-builder"
     ],
     "installRoot": "~/.hermes/skills"
+  },
+  "antigravity": {
+    "skills": [
+      "compete-cron-builder",
+      "execution-cron-builder",
+      "learn-cron-builder",
+      "optimization-cron-builder",
+      "looper-cron-builder"
+    ],
+    "installRoot": "~/.gemini/config/skills",
+    "projectInstallRoot": ".agents/skills",
+    "pluginManifest": "plugins/b3ehive/plugin.json"
+  },
+  "pi": {
+    "skills": [
+      "compete-cron-builder",
+      "execution-cron-builder",
+      "learn-cron-builder",
+      "optimization-cron-builder",
+      "looper-cron-builder"
+    ],
+    "installRoot": "~/.pi/agent/skills",
+    "projectInstallRoot": ".pi/skills"
+  },
+  "omp": {
+    "skills": [
+      "compete-cron-builder",
+      "execution-cron-builder",
+      "learn-cron-builder",
+      "optimization-cron-builder",
+      "looper-cron-builder"
+    ],
+    "installRoot": "~/.omp/agent/skills",
+    "projectInstallRoot": ".omp/skills"
   },
   "scripts": {
     "check": "scripts/check_all.sh",

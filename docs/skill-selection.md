@@ -173,53 +173,65 @@ not treat a broad summary as proof of one-to-one coverage.
 
 ## `optimization-cron-builder`
 
-`optimization` normally compares candidates in series. It keeps a baseline,
-measures one candidate, keeps or reverts it, and uses the result to choose the
-next candidate. Parallel `lanes` are an exception for one comparison round.
+`optimization` supports six modes chosen by the verification surface:
+
+- `measured`: serial benchmark comparison under a frozen oracle contract (`B3_STATS` paired trials);
+- `design`: architecture research against a stated design philosophy (`Stage_*_AR`);
+- `open` (Mode 1): open-ended `self-grill -> patch blueprint -> fix` repeated `N` rounds;
+- `ngp-boost` (Mode 1.X): open-ended Non-Greedy Probing Boost over a bounded candidate zoo of size `Z` (`3 good` at `3x` acceleration, `1 bad` inhibited, `1 weird` given a grace-protected trial);
+- `rubric` (Mode 2): closed-loop optimization against a frozen weighted rubric (optional Cartesian product axes), graded `good` / `mid` / `poor` across `N` rounds;
+- `blind-review` (Mode 3): runs Mode 1 (`open`) to completion first, then seals and runs independent anonymized blind review across all rounds to pick the true winner.
 
 ### Use it when
 
-- the target is faster, smaller, cheaper, or more reliable;
-- a benchmark can measure the target;
+- the target is faster, smaller, cheaper, cleaner, or higher quality;
+- a benchmark, weighted rubric, or non-regression gate can verify improvements;
+- iterative self-grill, non-greedy zoo exploration, or post-hoc blind review is needed across `N` rounds;
 - a design must be refined against a stated philosophy.
 
 ### Do not use it when
 
-- no objective or oracle exists;
-- the task is only to choose between proposals;
-- a single correctness fix has no optimization target.
+- no objective, rubric, or non-regression gate exists;
+- the task is only a one-round proposal choice (`compete`);
+- a single correctness fix has no iterative optimization goal.
 
 ### Minimum input
 
-For measured mode, provide an oracle contract, workload, baseline, tolerance,
-measurement method, instrument, and budget. For design mode, provide a design
-philosophy and a stage blueprint.
+- `measured`: oracle contract, workload, baseline, tolerance, measurement method, instrument, and budget.
+- `design`: design philosophy and stage blueprint.
+- `open` / `blind-review`: target repository, non-regression gate, round cap `N` (plus blind reviewer protocol for Mode 3).
+- `ngp-boost`: target repository, disjoint scout oracle, round cap `N`, and zoo cap `Z`.
+- `rubric`: frozen weighted `rubric.json` (or Cartesian `axes.json`) with `good`/`mid`/`poor` anchors and round cap `N`.
 
 ### Main output
 
-Measured mode produces before and after measurements, a hypothesis ledger, and
-accepted changes. Design mode produces an authoritative AR blueprint and one
-research document per accepted item.
+- `measured`: before/after receipts, `hypotheses.tsv`, and accepted changes.
+- `design`: authoritative AR blueprint and one research doc per accepted item.
+- `open`: `open_rounds.tsv`, minor-appended blueprint items, and master-verified fixes.
+- `ngp-boost`: `ngp_zoo_state.json`, `ngp_zoo_ledger.tsv`, inhibition ledger, and fresh-verified winning fix.
+- `rubric`: `rubric_scores.tsv` score trajectory across `N` rounds and ratchet-verified fixes.
+- `blind-review`: sealed per-round snapshots, `blind_selection.json`, and master-verified winning round.
 
 ### Prompt
 
 ```text
-Use optimization-cron-builder in measured mode.
-Target: reduce API p95 latency below 200 ms.
-Oracle: ./scripts/benchmark.sh.
-Record the baseline, workload, measurement method, and anti-gaming checks.
-Re-run the full oracle on fresh inputs after each candidate.
+Use optimization-cron-builder in ngp-boost mode (N=4, zoo Z=5).
+Run self-grill and 3-good (3x accelerate) / 1-bad (inhibit) / 1-weird (grace)
+probing on the disjoint scout oracle, patch the blueprint, and fix cleanly.
+Finalize on fresh oracle.full inputs before master acceptance.
 ```
 
 ### Acceptance
 
-The baseline reproduces. An accepted change has fresh before and after
-evidence. A reported speedup without raw evidence counts for nothing.
+Baselines reproduce, frozen rubrics and contracts never drift (`rubric_sha256`),
+unsubstantiated rubric grades downgrade to `poor`, deferred blind review starts
+only after `open_phase_complete: true`, and only master fresh re-runs accept.
 
 ### Common misuse
 
-Do not call one faster local run an optimization result. Do not change the
-benchmark after seeing a candidate result.
+Do not treat one local run or self-praise as proof. Do not edit a benchmark or
+rubric after seeing round results. Do not leak round numbers or self-grill
+commentary into Mode 3 blind review.
 
 ## `looper-cron-builder`
 

@@ -2,6 +2,8 @@
   "schema_version": "b3ehive-blueprint-stack/v1",
   "stack_id": "example-stack",
   "owned_paths_policy": "dag_ordered",
+  "budget_enforcement": "empirical",
+  "min_loc_per_learn_file": 60,
   "default_budget_loc_cap": 5000,
   "layers": ["L0", "L1", "L2", "L3", "L4"],
   "blueprints": [

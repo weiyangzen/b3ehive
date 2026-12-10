@@ -29,6 +29,8 @@ Minimal manifest (`templates/blueprint-stack.json`):
   "schema_version": "b3ehive-blueprint-stack/v1",
   "stack_id": "<id>",
   "owned_paths_policy": "dag_ordered",
+  "budget_enforcement": "empirical",
+  "min_loc_per_learn_file": 60,
   "default_budget_loc_cap": 5000,
   "layers": ["L0", "L1", "L2", "L3", "L4"],
   "blueprints": [
@@ -58,6 +60,12 @@ Checked by `scripts/validate_blueprint_stack.py`:
    compression holds; otherwise split or keep distinct.
 6. **Source boundary isolation (`boundaries`)**: zero sibling imports
    (`leaf_i -> leaf_j`) and zero reverse imports (`platform -> leaf`).
+7. **Empirical LOC budget (`budget_enforcement: "empirical"`, v3.1)**: every
+   item requires `budget: loc<N>`, `est_loc` (`0 < est_loc <= budget <= cap`),
+   and concrete `estimate_basis`; 1:1 `learn` shards require `source_files`
+   with `source_files * min_loc_per_learn_file <= est_loc <= budget`; non-teardown
+   items exceeding `max_owned_prefixes_per_item` (default 8) fail as unsplit
+   monoliths. Pass `--strict-budget` to enforce on legacy manifests.
 
 ## 4. Revisions And IR Export
 

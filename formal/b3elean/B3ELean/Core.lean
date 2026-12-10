@@ -49,15 +49,17 @@ def pathOverlaps (a b : PathSegs) : Bool :=
   isPrefixOf a b || isPrefixOf b a
 
 structure ItemNode where
-  id           : NodeId
-  role         : Role
-  mark         : Mark
-  layerRank    : Nat
-  budgetLoc    : Nat
-  hasOracle    : Bool
-  isHarvest    : Bool
-  ownedPaths   : List PathSegs
-  capabilities : List String
+  id               : NodeId
+  role             : Role
+  mark             : Mark
+  layerRank        : Nat
+  budgetLoc        : Nat
+  estLoc           : Nat := 0
+  hasEstimateBasis : Bool := false
+  hasOracle        : Bool
+  isHarvest        : Bool
+  ownedPaths       : List PathSegs
+  capabilities     : List String
   deriving DecidableEq, Repr
 
 structure Edge where
@@ -67,13 +69,14 @@ structure Edge where
   deriving DecidableEq, Repr
 
 structure StackIR where
-  budgetCap     : Nat
-  pathPolicy    : PathPolicy
-  nodes         : List ItemNode
-  edges         : List Edge
-  topoWitness   : List NodeId
-  mandatoryDeps : List NodeId
-  promotedCaps  : List String
+  budgetCap              : Nat
+  requireEmpiricalBudget : Bool := false
+  pathPolicy             : PathPolicy
+  nodes                  : List ItemNode
+  edges                  : List Edge
+  topoWitness            : List NodeId
+  mandatoryDeps          : List NodeId
+  promotedCaps           : List String
   deriving DecidableEq, Repr
 
 /-- Directed reachability along one or more dependency edges. -/
@@ -133,9 +136,14 @@ def RuleOfTwoClean (ir : StackIR) : Prop :=
   ∀ n ∈ ir.nodes, n.role = .leaf → ∀ cap ∈ n.capabilities,
     cap ∈ ir.promotedCaps ∨ (leafClaimants ir.nodes cap).length ≤ 1
 
-/-- Every item has an oracle and stays within the stack budget cap. -/
+/-- Every item has an oracle, stays within the stack budget cap, and under
+    empirical budget enforcement carries a grounded estimate `0 < estLoc ≤ budgetLoc`. -/
 def ItemsBounded (ir : StackIR) : Prop :=
-  ∀ n ∈ ir.nodes, n.hasOracle = true ∧ n.budgetLoc ≤ ir.budgetCap
+  ∀ n ∈ ir.nodes,
+    n.hasOracle = true ∧
+    n.budgetLoc ≤ ir.budgetCap ∧
+    (ir.requireEmpiricalBudget = true →
+      0 < n.budgetLoc ∧ n.hasEstimateBasis = true ∧ 0 < n.estLoc ∧ n.estLoc ≤ n.budgetLoc)
 
 /-- Small-step state transitions enforcing Master-only [x] acceptance (Law 1 & Law 4). -/
 inductive Action where

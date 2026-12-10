@@ -52,6 +52,19 @@ b3ehive:
     hermes:
       install_root: ~/.hermes/skills
       runner_template: 'hermes chat --toolsets "${HERMES_TOOLSETS:-skills,terminal}" ${HERMES_MODEL:+--model "$HERMES_MODEL"} ${HERMES_SKILLS:+-s "$HERMES_SKILLS"} -q "$(cat "{prompt_file}")" > "{output_file}"'
+    antigravity:
+      install_root: ~/.gemini/config/skills
+      project_install_root: .agents/skills
+      plugin_manifest: plugins/b3ehive/plugin.json
+      runner_template: '(cd "{workspace}" && agy -p --dangerously-skip-permissions ${AGY_MODEL:+--model "$AGY_MODEL"} --add-dir "{workspace}" "$(cat "{prompt_file}")") > "{output_file}"'
+    pi:
+      install_root: ~/.pi/agent/skills
+      project_install_root: .pi/skills
+      runner_template: '(cd "{workspace}" && pi -p --no-session ${PI_MODEL:+--model "$PI_MODEL"} ${PI_THINKING:+--thinking "$PI_THINKING"} "$(cat "{prompt_file}")") > "{output_file}"'
+    omp:
+      install_root: ~/.omp/agent/skills
+      project_install_root: .omp/skills
+      runner_template: '(cd "{workspace}" && omp -p --no-session ${OMP_MODEL:+--model "$OMP_MODEL"} ${OMP_THINKING:+--thinking "$OMP_THINKING"} "$(cat "{prompt_file}")") > "{output_file}"'
   agents:
     count: 3
     platform: auto
@@ -63,6 +76,9 @@ b3ehive:
       opencode: null
       openclaw: null
       hermes: null
+      antigravity: null
+      pi: null
+      omp: null
     thinking:
       codex: null
       claude: max
@@ -71,6 +87,9 @@ b3ehive:
       opencode: null
       openclaw: high
       hermes: null
+      antigravity: null
+      pi: null
+      omp: null
   evaluation:
     competition_shape: lanes
     artifact_layout: native

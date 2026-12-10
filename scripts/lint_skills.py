@@ -27,7 +27,7 @@ GROKBOT_RUNNER = "claude -p --dangerously-skip-permissions"
 GROKBOT_GATE = ["## Grokbot Gate", "Only grokbot loads this skill.", "-d ~/.claude/skills/",
                 "Every subagent call uses only `claude --dangerously-skip-permissions`", GROKBOT_RUNNER]
 OTHER_RUNNERS = re.compile(r"codex -C|codex exec|grok --always-approve|run_cursor_agent|opencode run"
-                           r"|openclaw .*agent --local|hermes chat|--permission-mode")
+                           r"|openclaw .*agent --local|hermes chat|agy -p|\bpi -p|\bomp -p|--permission-mode")
 
 # Verbs bound to fixed subjects by the core lexicon.
 FORBIDDEN = [

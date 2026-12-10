@@ -1,0 +1,1067 @@
+#!/usr/bin/env python3
+"""Mechanical helpers for b3ehive v3.2.0 optimization modes.
+
+Zero-dependency stdlib CLI backing:
+- Mode 1.X (ngp-boost): bounded candidate zoo (size Z), 3-good (3x accelerate) /
+  1-bad (inhibit) / 1-weird (grace trial) probing planner and GRPO-relative
+  advantage updater.
+- Mode 2 (rubric): Cartesian-product weighted rubric builder, sha256 validator,
+  and evidence-enforced good/mid/poor scorer with veto and ratchet ledger.
+- Mode 3 (blind-review): deferred post-hoc blind-review sealer (fails closed
+  until open_phase_complete=true) and independent verdict unsealer.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import itertools
+import json
+import math
+import pathlib
+import random
+import secrets
+import sys
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+
+GRADE_ALIASES = {
+    "good": "good",
+    "mid": "mid",
+    "medium": "mid",
+    "poor": "poor",
+    "bad": "poor",
+    "好": "good",
+    "中": "mid",
+    "差": "poor",
+}
+
+DEFAULT_GRADE_SCALE = {"good": 1.0, "mid": 0.5, "poor": 0.0}
+
+
+def _read_json(path: pathlib.Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _write_json(path: pathlib.Path, obj: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _append_tsv(path: pathlib.Path, header: Sequence[str], row: Sequence[Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    exists = path.is_file() and path.stat().st_size > 0
+    clean = [str(v).replace("\t", " ").replace("\n", " ") for v in row]
+    with path.open("a", encoding="utf-8") as fh:
+        if not exists:
+            fh.write("\t".join(header) + "\n")
+        fh.write("\t".join(clean) + "\n")
+
+
+def _canonical_sha256(obj: Any) -> str:
+    payload = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+# =============================================================================
+# Mode 1.X: NGP-Boost (Non-Greedy Probing Boost + Bounded Candidate Zoo)
+# =============================================================================
+
+def _token_set(cand: Dict[str, Any]) -> set[str]:
+    tokens = set()
+    for field in ("mechanism", "lineage"):
+        val = str(cand.get(field, "")).strip().lower()
+        if val:
+            tokens.update(t for t in val.replace("-", "_").replace("/", " ").split() if t)
+    for tag in cand.get("tags", []) or []:
+        t = str(tag).strip().lower()
+        if t:
+            tokens.add(t)
+    return tokens or {str(cand.get("id", "")).lower()}
+
+
+def _mechanism_distance(a: Dict[str, Any], b: Dict[str, Any]) -> float:
+    sa, sb = _token_set(a), _token_set(b)
+    union = sa | sb
+    if not union:
+        return 0.0
+    return 1.0 - (len(sa & sb) / len(union))
+
+
+def _allocate_role_counts(budget: int) -> Tuple[int, int, int]:
+    """Allocate 3-good / 1-bad / 1-weird ratio for any probe budget >= 3."""
+    if budget <= 0:
+        return (0, 0, 0)
+    if budget == 1:
+        return (1, 0, 0)
+    if budget == 2:
+        return (1, 0, 1)
+    if budget == 5:
+        return (3, 1, 1)
+    bad = max(1, round(budget * 0.2))
+    weird = max(1, round(budget * 0.2))
+    good = budget - bad - weird
+    if good < 1:
+        good = 1
+        while good + bad + weird > budget:
+            if bad > 1:
+                bad -= 1
+            elif weird > 1:
+                weird -= 1
+            else:
+                break
+    return (good, bad, weird)
+
+
+def cmd_ngp_init(args: argparse.Namespace) -> int:
+    if args.zoo_size < 2:
+        print("ERROR: --zoo-size Z must be >= 2", file=sys.stderr)
+        return 2
+    min_zoo = args.min_zoo if args.min_zoo is not None else min(args.zoo_size, max(2, args.zoo_size // 2))
+    if min_zoo < 1 or min_zoo > args.zoo_size:
+        print("ERROR: --min-zoo must satisfy 1 <= min_zoo <= zoo_size", file=sys.stderr)
+        return 2
+    state = {
+        "schema": "b3ehive.ngp_zoo.v1",
+        "config": {
+            "zoo_size": args.zoo_size,
+            "min_zoo": min_zoo,
+            "curr_zoo_budget": args.zoo_size,
+            "probe_ratio": {"good": 3, "bad": 1, "weird": 1},
+            "good_accel_mult": args.good_accel,
+            "bad_inhibit_mult": args.bad_inhibit,
+            "grace_rounds": args.grace_rounds,
+            "subprime_tol": args.subprime_tol,
+            "catastrophe_tol": args.catastrophe_tol,
+        },
+        "anchor_sha": args.anchor_sha or "",
+        "round": 0,
+        "best_leader_id": None,
+        "best_score": None,
+        "subprime_overtakes": 0,
+        "pool": [],
+        "inhibited_lineages": {},
+        "last_contrastive_hint": {"push_toward": [], "push_away_from": []},
+    }
+    _write_json(pathlib.Path(args.out), state)
+    print(json.dumps({"status": "initialized", "zoo_size": args.zoo_size, "out": args.out}))
+    return 0
+
+
+def cmd_ngp_plan(args: argparse.Namespace) -> int:
+    state = _read_json(pathlib.Path(args.state))
+    cfg = state["config"]
+    probe_budget = args.probe_budget if args.probe_budget is not None else 5
+    n_good, n_bad, n_weird = _allocate_role_counts(probe_budget)
+    pool = state.get("pool", [])
+    good_parents = [c for c in pool if c.get("oracle_passed", True)]
+    good_parents.sort(key=lambda c: float(c.get("score", float("-inf"))), reverse=True)
+    weird_parents = [c for c in pool if c.get("role") == "weird" or c.get("grace_left", 0) > 0]
+    inhibited = sorted(state.get("inhibited_lineages", {}).keys())
+
+    slots: List[Dict[str, Any]] = []
+    idx = 1
+    good_directives = [
+        "leader_exploit_3x_accelerate",
+        "runnerup_or_soup_recombination_3x",
+        "contrastive_extrapolation_winners_minus_losers_3x",
+    ]
+    for g in range(n_good):
+        parent = good_parents[g % len(good_parents)]["id"] if good_parents else "anchor"
+        slots.append({
+            "slot_id": f"r{args.round}_slot_{idx}",
+            "role": "good",
+            "policy": "accelerate_3x",
+            "step_mult": cfg["good_accel_mult"],
+            "parent_id": parent,
+            "directive": good_directives[g % len(good_directives)],
+        })
+        idx += 1
+
+    for _ in range(n_bad):
+        slots.append({
+            "slot_id": f"r{args.round}_slot_{idx}",
+            "role": "bad",
+            "policy": "inhibit_negative_control",
+            "step_mult": cfg["bad_inhibit_mult"],
+            "parent_id": "anchor",
+            "directive": "suppress_and_record_negative_boundary_for_contrastive_repulsion",
+            "do_not_retry_without_new_evidence": inhibited,
+        })
+        idx += 1
+
+    for w in range(n_weird):
+        parent = weird_parents[w % len(weird_parents)]["id"] if weird_parents else "anchor"
+        slots.append({
+            "slot_id": f"r{args.round}_slot_{idx}",
+            "role": "weird",
+            "policy": "non_greedy_trial",
+            "step_mult": 1.0,
+            "grace_rounds": cfg["grace_rounds"],
+            "parent_id": parent,
+            "directive": "high_mechanism_distance_subprime_exploration_with_grace",
+        })
+        idx += 1
+
+    plan = {
+        "schema": "b3ehive.ngp_plan.v1",
+        "round": args.round,
+        "zoo_size_cap": cfg["zoo_size"],
+        "counts": {"good": n_good, "bad": n_bad, "weird": n_weird},
+        "contrastive_hint": state.get("last_contrastive_hint", {"push_toward": [], "push_away_from": []}),
+        "inhibited_lineages": inhibited,
+        "slots": slots,
+    }
+    if args.out:
+        _write_json(pathlib.Path(args.out), plan)
+    print(json.dumps(plan, indent=2, ensure_ascii=False))
+    return 0
+
+
+def cmd_ngp_update(args: argparse.Namespace) -> int:
+    state_path = pathlib.Path(args.state)
+    state = _read_json(state_path)
+    cfg = state["config"]
+    payload = _read_json(pathlib.Path(args.results))
+    round_num = int(payload.get("round", state.get("round", 0) + 1))
+    raw_candidates = payload.get("candidates", [])
+    if not raw_candidates:
+        print("ERROR: round_results.json has no candidates", file=sys.stderr)
+        return 2
+
+    inhibited: Dict[str, Any] = state.setdefault("inhibited_lineages", {})
+    prev_best_score = state.get("best_score")
+    blocked_inhibited: List[str] = []
+    evaluated: List[Dict[str, Any]] = []
+
+    for raw in raw_candidates:
+        cand = dict(raw)
+        cid = str(cand["id"])
+        role = str(cand.get("role", "good")).lower()
+        if role not in ("good", "bad", "weird"):
+            print(f"ERROR: candidate {cid} has invalid role '{role}'", file=sys.stderr)
+            return 2
+        lineage = str(cand.get("lineage") or cid)
+        new_evidence = bool(cand.get("new_evidence", False))
+        cand["role"] = role
+        cand["lineage"] = lineage
+        cand["score"] = float(cand["score"]) if cand.get("score") is not None else float("-inf")
+        cand["oracle_passed"] = bool(cand.get("oracle_passed", True))
+        cand["catastrophe"] = bool(cand.get("catastrophe", False))
+        cand["regressed"] = bool(cand.get("regressed", False))
+        cand["round_added"] = round_num
+        cand.setdefault("origin_role", role)
+        if role == "weird" and "grace_left" not in cand:
+            cand["grace_left"] = int(cfg["grace_rounds"])
+        else:
+            cand["grace_left"] = int(cand.get("grace_left", 0))
+        if lineage in inhibited and not new_evidence and role != "bad":
+            blocked_inhibited.append(cid)
+            cand["oracle_passed"] = False
+            cand["blocked_inhibited_lineage"] = True
+            cand["step_mult"] = cfg["bad_inhibit_mult"]
+            cand["reason"] = "blocked_inhibited_lineage_without_new_evidence"
+            evaluated.append(cand)
+            continue
+        if lineage in inhibited and new_evidence:
+            inhibited.pop(lineage, None)
+        evaluated.append(cand)
+
+    finite_scores = [
+        c["score"] for c in evaluated
+        if math.isfinite(c["score"]) and not c.get("catastrophe") and not c.get("blocked_inhibited_lineage")
+    ]
+    if len(finite_scores) >= 2:
+        mu = sum(finite_scores) / len(finite_scores)
+        var = sum((s - mu) ** 2 for s in finite_scores) / len(finite_scores)
+        sigma = math.sqrt(var)
+    elif len(finite_scores) == 1:
+        mu, sigma = finite_scores[0], 0.0
+    else:
+        mu, sigma = 0.0, 0.0
+
+    good_accel_ids: List[str] = []
+    bad_inhibited_ids: List[str] = []
+    weird_trial_ids: List[str] = []
+    winners_mechs: List[str] = []
+    losers_mechs: List[str] = []
+
+    for c in evaluated:
+        if math.isfinite(c["score"]) and sigma > 1e-12:
+            adv = (c["score"] - mu) / (sigma + 1e-9)
+        else:
+            adv = 0.0
+        c["advantage"] = round(adv, 6)
+
+        is_bad = (
+            c["role"] == "bad"
+            or c["catastrophe"]
+            or c["regressed"]
+            or c.get("blocked_inhibited_lineage", False)
+            or (not c["oracle_passed"] and c["role"] != "weird")
+        )
+        if is_bad:
+            c["step_mult"] = cfg["bad_inhibit_mult"]
+            c["status"] = "inhibited"
+            bad_inhibited_ids.append(c["id"])
+            losers_mechs.append(str(c.get("mechanism") or c["lineage"]))
+            inhibited[c["lineage"]] = {
+                "round": round_num,
+                "candidate_id": c["id"],
+                "score": c["score"],
+                "advantage": c["advantage"],
+                "reason": str(c.get("reason") or ("catastrophe" if c["catastrophe"] else "negative_probe_inhibited")),
+            }
+            if args.inhibited_ledger:
+                _append_tsv(
+                    pathlib.Path(args.inhibited_ledger),
+                    ["lineage", "round", "candidate_id", "score", "advantage", "reason"],
+                    [c["lineage"], round_num, c["id"], c["score"], c["advantage"], inhibited[c["lineage"]]["reason"]],
+                )
+        elif c["role"] == "weird":
+            c["step_mult"] = 1.0
+            c["status"] = "weird_trial"
+            weird_trial_ids.append(c["id"])
+        else:
+            if adv >= 0.0 and c["oracle_passed"]:
+                c["step_mult"] = cfg["good_accel_mult"]
+                c["status"] = "good_accelerated_3x"
+                good_accel_ids.append(c["id"])
+                winners_mechs.append(str(c.get("mechanism") or c["lineage"]))
+            else:
+                c["step_mult"] = 1.0
+                c["status"] = "good_retained"
+
+    # Merge existing pool (decrementing grace on existing weird slots) with non-inhibited new candidates.
+    merged_by_id: Dict[str, Dict[str, Any]] = {}
+    for old in state.get("pool", []):
+        copy_old = dict(old)
+        if copy_old.get("grace_left", 0) > 0:
+            copy_old["grace_left"] = max(0, int(copy_old["grace_left"]) - 1)
+        merged_by_id[str(copy_old["id"])] = copy_old
+
+    for c in evaluated:
+        if c.get("status") == "inhibited":
+            merged_by_id.pop(str(c["id"]), None)
+            continue
+        merged_by_id[str(c["id"])] = c
+
+    candidates_all = list(merged_by_id.values())
+    passing = [c for c in candidates_all if c.get("oracle_passed", False) and not c.get("catastrophe", False)]
+    passing.sort(key=lambda c: float(c.get("score", float("-inf"))), reverse=True)
+
+    subprime_overtake = False
+    survivors: List[Dict[str, Any]] = []
+    if passing:
+        leader = passing[0]
+        if leader.get("origin_role") == "weird" and (prev_best_score is None or leader["score"] > float(prev_best_score)):
+            subprime_overtake = True
+            state["subprime_overtakes"] = int(state.get("subprime_overtakes", 0)) + 1
+            leader["role"] = "good"
+            leader["step_mult"] = cfg["good_accel_mult"]
+            leader["status"] = "promoted_from_weird_3x"
+            if leader["id"] not in good_accel_ids:
+                good_accel_ids.append(leader["id"])
+            winners_mechs.append(str(leader.get("mechanism") or leader["lineage"]))
+        survivors.append(leader)
+        leader_score = float(leader["score"])
+        state["best_leader_id"] = leader["id"]
+        if prev_best_score is None or leader_score > float(prev_best_score):
+            state["best_score"] = leader_score
+    else:
+        leader_score = float(prev_best_score) if prev_best_score is not None else 0.0
+
+    zoo_cap = int(cfg["zoo_size"])
+    selected_ids = {s["id"] for s in survivors}
+    remaining = [c for c in candidates_all if c["id"] not in selected_ids]
+
+    # Reserve 1 diversity/weird grace slot when zoo_cap >= 3.
+    reserve_weird = 1 if zoo_cap >= 3 else 0
+    tol_floor = leader_score - float(cfg["subprime_tol"]) * max(1.0, abs(leader_score))
+    cat_floor = leader_score - float(cfg["catastrophe_tol"]) * max(1.0, abs(leader_score))
+
+    # Drop catastrophic weird/non-passing candidates outside catastrophe tolerance.
+    pruned_remaining = []
+    for c in remaining:
+        if c.get("catastrophe") or (not c.get("oracle_passed") and float(c["score"]) < cat_floor):
+            inhibited[c["lineage"]] = {
+                "round": round_num,
+                "candidate_id": c["id"],
+                "score": c["score"],
+                "advantage": c.get("advantage", 0.0),
+                "reason": "catastrophe_evicted",
+            }
+            continue
+        pruned_remaining.append(c)
+
+    weird_eligible = [
+        c for c in pruned_remaining
+        if (c.get("role") == "weird" or c.get("grace_left", 0) > 0)
+        and (float(c["score"]) >= tol_floor or (c.get("grace_left", 0) > 0 and float(c["score"]) >= cat_floor))
+    ]
+    picked_weird: List[Dict[str, Any]] = []
+    if reserve_weird and weird_eligible:
+        if survivors:
+            best_diverse = max(
+                weird_eligible,
+                key=lambda c: (min(_mechanism_distance(s, c) for s in survivors), float(c["score"])),
+            )
+        else:
+            best_diverse = max(weird_eligible, key=lambda c: float(c["score"]))
+        picked_weird.append(best_diverse)
+        selected_ids.add(best_diverse["id"])
+
+    greedy_slots = max(0, zoo_cap - len(survivors) - len(picked_weird))
+    greedy_pool = [c for c in pruned_remaining if c["id"] not in selected_ids]
+    greedy_pool.sort(key=lambda c: (1 if c.get("oracle_passed") else 0, float(c["score"])), reverse=True)
+    survivors.extend(greedy_pool[:greedy_slots])
+    survivors.extend(picked_weird)
+    survivors = survivors[:zoo_cap]
+
+    contrastive_hint = {
+        "push_toward": sorted(set(winners_mechs)),
+        "push_away_from": sorted(set(losers_mechs)),
+    }
+    state["round"] = round_num
+    state["pool"] = survivors
+    state["last_contrastive_hint"] = contrastive_hint
+    _write_json(state_path, state)
+
+    if args.ledger:
+        _append_tsv(
+            pathlib.Path(args.ledger),
+            [
+                "round", "pool_size", "zoo_cap", "leader_id", "leader_score",
+                "good_accel_ids", "bad_inhibited_ids", "weird_trial_ids",
+                "subprime_overtake", "blocked_inhibited", "contrastive_hint",
+            ],
+            [
+                round_num,
+                len(survivors),
+                zoo_cap,
+                state.get("best_leader_id") or "",
+                "" if state.get("best_score") is None else f"{state['best_score']:.6g}",
+                ",".join(good_accel_ids),
+                ",".join(bad_inhibited_ids),
+                ",".join(weird_trial_ids),
+                str(subprime_overtake).lower(),
+                ",".join(blocked_inhibited),
+                json.dumps(contrastive_hint, ensure_ascii=False),
+            ],
+        )
+
+    summary = {
+        "round": round_num,
+        "pool_size": len(survivors),
+        "zoo_cap": zoo_cap,
+        "leader_id": state.get("best_leader_id"),
+        "best_score": state.get("best_score"),
+        "good_accel_ids": good_accel_ids,
+        "bad_inhibited_ids": bad_inhibited_ids,
+        "weird_trial_ids": weird_trial_ids,
+        "blocked_inhibited": blocked_inhibited,
+        "subprime_overtake": subprime_overtake,
+        "survivor_ids": [s["id"] for s in survivors],
+        "contrastive_hint": contrastive_hint,
+    }
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return 0
+
+
+# =============================================================================
+# Mode 2: Closed-Loop Weighted Rubric Optimization (Cartesian + good/mid/poor)
+# =============================================================================
+
+def _rubric_hash_payload(rubric: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in rubric.items() if k != "rubric_sha256"}
+
+
+def _validate_rubric_dict(rubric: Dict[str, Any]) -> Tuple[List[str], str]:
+    errs: List[str] = []
+    criteria = rubric.get("criteria")
+    if not isinstance(criteria, list) or not criteria:
+        errs.append("rubric must contain a non-empty 'criteria' list")
+        return errs, ""
+
+    scale = rubric.get("grade_scale", DEFAULT_GRADE_SCALE)
+    for k in ("good", "mid", "poor"):
+        if k not in scale or not isinstance(scale[k], (int, float)):
+            errs.append(f"grade_scale missing numeric '{k}'")
+    if not errs and not (float(scale["good"]) > float(scale["mid"]) > float(scale["poor"])):
+        errs.append("grade_scale must satisfy good > mid > poor")
+
+    seen_ids = set()
+    total_w = 0.0
+    for idx, c in enumerate(criteria):
+        if not isinstance(c, dict):
+            errs.append(f"criteria[{idx}] must be an object")
+            continue
+        cid = str(c.get("id", "")).strip()
+        if not cid:
+            errs.append(f"criteria[{idx}] missing id")
+        elif cid in seen_ids:
+            errs.append(f"duplicate criterion id '{cid}'")
+        else:
+            seen_ids.add(cid)
+        w = c.get("weight")
+        if not isinstance(w, (int, float)) or float(w) <= 0:
+            errs.append(f"criterion '{cid}' weight must be > 0")
+        else:
+            total_w += float(w)
+        ctype = c.get("check_type")
+        if ctype not in ("gate", "review"):
+            errs.append(f"criterion '{cid}' check_type must be 'gate' or 'review'")
+        if not str(c.get("oracle", "")).strip():
+            errs.append(f"criterion '{cid}' must declare a non-empty oracle")
+        anchors = c.get("anchors")
+        if not isinstance(anchors, dict):
+            errs.append(f"criterion '{cid}' must declare anchors for good, mid, poor")
+        else:
+            for tier in ("good", "mid", "poor"):
+                if not str(anchors.get(tier, "")).strip():
+                    errs.append(f"criterion '{cid}' anchor '{tier}' must be non-empty")
+
+    if total_w <= 0:
+        errs.append("total criterion weight must be > 0")
+
+    digest = _canonical_sha256(_rubric_hash_payload(rubric))
+    declared = rubric.get("rubric_sha256")
+    if declared and declared != digest:
+        errs.append(f"rubric_sha256 mismatch: declared={declared}, computed={digest}")
+    return errs, digest
+
+
+def cmd_rubric_cartesian(args: argparse.Namespace) -> int:
+    spec = _read_json(pathlib.Path(args.axes))
+    axes = spec.get("axes", [])
+    if not isinstance(axes, list) or len(axes) < 1:
+        print("ERROR: axes.json must declare a non-empty 'axes' list", file=sys.stderr)
+        return 2
+
+    excluded_map: Dict[Tuple[str, ...], str] = {}
+    for ex in spec.get("excluded_cells", []) or []:
+        tup = tuple(str(x) for x in ex.get("axis_tuple", []))
+        excluded_map[tup] = str(ex.get("reason", "excluded"))
+
+    overrides = spec.get("cell_overrides", {}) or {}
+    default_check = str(spec.get("default_check_type", "review"))
+    default_oracle = str(spec.get("default_oracle", "review:rubric-protocol"))
+    grade_scale = spec.get("grade_scale", DEFAULT_GRADE_SCALE)
+
+    axis_value_lists = [a["values"] for a in axes]
+    criteria: List[Dict[str, Any]] = []
+    for combo in itertools.product(*axis_value_lists):
+        ids = tuple(str(v["id"]) for v in combo)
+        if ids in excluded_map:
+            continue
+        cid = ".".join(ids)
+        labels = [str(v.get("label", v["id"])) for v in combo]
+        weight = 1.0
+        for v in combo:
+            weight *= float(v.get("weight", 1.0))
+        ov = overrides.get(cid, {}) if isinstance(overrides, dict) else {}
+        anchors = ov.get("anchors") or {
+            "good": f"{' / '.join(labels)} meets all requirements with verified evidence.",
+            "mid": f"{' / '.join(labels)} partially meets requirements with minor gaps.",
+            "poor": f"{' / '.join(labels)} fails requirements or lacks verified evidence.",
+        }
+        criteria.append({
+            "id": cid,
+            "title": ov.get("title", " × ".join(labels)),
+            "axis_tuple": list(ids),
+            "weight": round(float(ov.get("weight", weight)), 6),
+            "check_type": str(ov.get("check_type", default_check)),
+            "oracle": str(ov.get("oracle", default_oracle)),
+            "veto": bool(ov.get("veto", False)),
+            "anchors": anchors,
+        })
+
+    if not criteria:
+        print("ERROR: Cartesian product produced zero criteria after exclusions", file=sys.stderr)
+        return 2
+
+    if spec.get("normalize_weights", True):
+        total = sum(c["weight"] for c in criteria)
+        for c in criteria:
+            c["weight"] = round(c["weight"] / total, 6)
+
+    rubric: Dict[str, Any] = {
+        "schema": "b3ehive.rubric.v1",
+        "title": str(spec.get("title", "Weighted Cartesian Rubric")),
+        "axes": [{"name": a["name"], "values": [v["id"] for v in a["values"]]} for a in axes],
+        "excluded_cells": [
+            {"axis_tuple": list(k), "reason": v} for k, v in excluded_map.items()
+        ],
+        "grade_scale": grade_scale,
+        "target_score": spec.get("target_score", 90.0),
+        "criteria": criteria,
+    }
+    rubric["rubric_sha256"] = _canonical_sha256(_rubric_hash_payload(rubric))
+
+    errs, digest = _validate_rubric_dict(rubric)
+    if errs:
+        for e in errs:
+            print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+
+    _write_json(pathlib.Path(args.out), rubric)
+    print(json.dumps({
+        "status": "built",
+        "criteria_count": len(criteria),
+        "excluded_count": len(excluded_map),
+        "rubric_sha256": digest,
+        "out": args.out,
+    }, indent=2))
+    return 0
+
+
+def cmd_rubric_validate(args: argparse.Namespace) -> int:
+    rubric = _read_json(pathlib.Path(args.rubric))
+    errs, digest = _validate_rubric_dict(rubric)
+    if errs:
+        for e in errs:
+            print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+    total_weight = sum(float(c["weight"]) for c in rubric["criteria"])
+    veto_ids = [c["id"] for c in rubric["criteria"] if c.get("veto")]
+    print(json.dumps({
+        "valid": True,
+        "criteria_count": len(rubric["criteria"]),
+        "total_weight": round(total_weight, 6),
+        "veto_ids": veto_ids,
+        "rubric_sha256": digest,
+    }, indent=2))
+    return 0
+
+
+def cmd_rubric_score(args: argparse.Namespace) -> int:
+    rubric = _read_json(pathlib.Path(args.rubric))
+    errs, digest = _validate_rubric_dict(rubric)
+    if errs:
+        for e in errs:
+            print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+
+    grades_payload = _read_json(pathlib.Path(args.grades))
+    expected_sha = args.expected_sha or grades_payload.get("rubric_sha256")
+    if expected_sha and expected_sha != digest:
+        print(f"ERROR: rubric tamper detected: expected sha256={expected_sha}, got={digest}", file=sys.stderr)
+        return 1
+
+    valid_ids = {c["id"] for c in rubric["criteria"]}
+    raw_grades = grades_payload.get("grades", [])
+    grade_by_id: Dict[str, Dict[str, Any]] = {}
+    for g in raw_grades:
+        cid = str(g["id"])
+        if cid not in valid_ids:
+            print(f"ERROR: unknown criterion id '{cid}' in grades", file=sys.stderr)
+            return 2
+        if cid in grade_by_id:
+            print(f"ERROR: duplicate grade entry for '{cid}'", file=sys.stderr)
+            return 2
+        grade_by_id[cid] = g
+
+    scale = rubric.get("grade_scale", DEFAULT_GRADE_SCALE)
+    max_val = float(scale["good"])
+    min_val = float(scale["poor"])
+    denom_span = max_val - min_val
+
+    total_w = sum(float(c["weight"]) for c in rubric["criteria"])
+    weighted_raw = 0.0
+    counts = {"good": 0, "mid": 0, "poor": 0}
+    downgraded = 0
+    veto_failures: List[str] = []
+    axis_acc: Dict[str, List[float]] = {}
+    details: List[Dict[str, Any]] = []
+
+    for c in rubric["criteria"]:
+        cid = c["id"]
+        if cid not in grade_by_id:
+            print(f"ERROR: missing grade for criterion '{cid}'", file=sys.stderr)
+            return 1
+        entry = grade_by_id[cid]
+        raw_tier = str(entry.get("grade", "")).strip().lower()
+        tier = GRADE_ALIASES.get(raw_tier)
+        if tier is None:
+            print(f"ERROR: criterion '{cid}' has invalid grade '{entry.get('grade')}' (use good/mid/poor)", file=sys.stderr)
+            return 2
+
+        evidence = str(entry.get("evidence", "")).strip()
+        downgraded_flag = False
+        if tier in ("good", "mid") and not evidence:
+            tier = "poor"
+            downgraded_flag = True
+            downgraded += 1
+
+        val = float(scale[tier])
+        norm_val = (val - min_val) / denom_span
+        w = float(c["weight"])
+        weighted_raw += w * norm_val
+        counts[tier] += 1
+        if c.get("veto") and tier == "poor":
+            veto_failures.append(cid)
+
+        for ax_idx, ax_val in enumerate(c.get("axis_tuple", []) or []):
+            key = f"axis{ax_idx}:{ax_val}"
+            axis_acc.setdefault(key, []).append(norm_val * 100.0)
+
+        details.append({
+            "id": cid,
+            "weight": w,
+            "grade": tier,
+            "score_pct": round(norm_val * 100.0, 2),
+            "regret": round(w * (1.0 - norm_val), 6),
+            "veto": bool(c.get("veto", False)),
+            "downgraded_missing_evidence": downgraded_flag,
+            "evidence": evidence,
+        })
+
+    weighted_score = round(100.0 * weighted_raw / total_w, 4)
+    veto_failed = len(veto_failures) > 0
+    guard_regressed = bool(grades_payload.get("guard_regressed", False))
+    best_before = args.best_score
+    delta = None if best_before is None else round(weighted_score - best_before, 4)
+
+    if veto_failed:
+        decision = "veto_rejected"
+    elif guard_regressed:
+        decision = "regressed_reverted"
+    elif best_before is None or weighted_score > best_before:
+        decision = "keep"
+    else:
+        decision = "revert"
+
+    regret_priority = [
+        {"id": d["id"], "regret": d["regret"], "grade": d["grade"], "veto": d["veto"]}
+        for d in sorted(details, key=lambda x: (1 if (x["veto"] and x["grade"] == "poor") else 0, x["regret"]), reverse=True)
+        if d["grade"] != "good"
+    ]
+    axis_breakdown = {k: round(sum(vs) / len(vs), 2) for k, vs in sorted(axis_acc.items())}
+
+    result = {
+        "schema": "b3ehive.rubric_score.v1",
+        "round": args.round,
+        "rubric_sha256": digest,
+        "weighted_score": weighted_score,
+        "best_score_before": best_before,
+        "delta": delta,
+        "counts": counts,
+        "downgraded_missing_evidence": downgraded,
+        "veto_failed": veto_failed,
+        "veto_failures": veto_failures,
+        "guard_regressed": guard_regressed,
+        "decision": decision,
+        "axis_breakdown": axis_breakdown,
+        "next_round_priority": regret_priority,
+        "criteria_results": details,
+    }
+
+    if args.out:
+        _write_json(pathlib.Path(args.out), result)
+    if args.ledger:
+        _append_tsv(
+            pathlib.Path(args.ledger),
+            [
+                "round", "rubric_sha256", "weighted_score", "best_score_before", "delta",
+                "good_count", "mid_count", "poor_count", "downgraded_missing_evidence",
+                "veto_failed", "decision", "notes",
+            ],
+            [
+                args.round,
+                digest[:16],
+                f"{weighted_score:.4f}",
+                "" if best_before is None else f"{best_before:.4f}",
+                "" if delta is None else f"{delta:+.4f}",
+                counts["good"],
+                counts["mid"],
+                counts["poor"],
+                downgraded,
+                str(veto_failed).lower(),
+                decision,
+                ",".join(veto_failures) if veto_failures else str(grades_payload.get("notes", "")),
+            ],
+        )
+
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+# =============================================================================
+# Mode 3: Deferred Post-Hoc Blind Review (Runs Only After Mode 1 Completes)
+# =============================================================================
+
+def cmd_blind_seal(args: argparse.Namespace) -> int:
+    manifest = _read_json(pathlib.Path(args.rounds_manifest))
+    if manifest.get("open_phase_complete") is not True:
+        print(
+            "ERROR: Refusing to seal blind review: open_phase_complete must be true "
+            "(complete all Mode 1 open rounds before starting independent blind review).",
+            file=sys.stderr,
+        )
+        return 1
+
+    rounds = manifest.get("rounds", [])
+    if not isinstance(rounds, list) or len(rounds) < 2:
+        print("ERROR: rounds_manifest must contain at least 2 rounds (e.g. baseline + round 1)", file=sys.stderr)
+        return 2
+
+    seen_rounds = set()
+    for r in rounds:
+        rn = int(r["round"])
+        if rn in seen_rounds:
+            print(f"ERROR: duplicate round number {rn}", file=sys.stderr)
+            return 2
+        seen_rounds.add(rn)
+
+    seed = int(args.seed) if args.seed is not None else secrets.randbits(64)
+    rng = random.Random(seed)
+    shuffled = list(rounds)
+    rng.shuffle(shuffled)
+
+    final_round_number = max(int(r["round"]) for r in rounds)
+    blind_entries: List[Dict[str, Any]] = []
+    sealed_entries: List[Dict[str, Any]] = []
+
+    for idx, r in enumerate(shuffled, 1):
+        cid = f"cand_{idx:02d}"
+        # Strip round numbers, timestamps, commit messages, author, and self-grill prose.
+        blind_entries.append({
+            "candidate_id": cid,
+            "artifact_path": r.get("artifact_path", ""),
+            "diff_path": r.get("diff_path", ""),
+            "oracle_receipt_path": r.get("oracle_receipt_path", ""),
+            "oracle_passed": bool(r.get("oracle_passed", False)),
+            "regressed": bool(r.get("regressed", False)),
+        })
+        sealed_entries.append({
+            "candidate_id": cid,
+            "round": int(r["round"]),
+            "tree_sha": r.get("tree_sha", ""),
+            "author": r.get("author", ""),
+            "artifact_path": r.get("artifact_path", ""),
+            "oracle_passed": bool(r.get("oracle_passed", False)),
+            "regressed": bool(r.get("regressed", False)),
+        })
+
+    out_dir = pathlib.Path(args.out_dir)
+    blind_manifest = {
+        "schema": "b3ehive.blind_manifest.v1",
+        "stop_reason": manifest.get("stop_reason", "rounds_exhausted"),
+        "candidate_count": len(blind_entries),
+        "instructions": "Evaluate each anonymized candidate from its repository snapshot and raw oracle receipts only.",
+        "candidates": blind_entries,
+    }
+    sealed_map = {
+        "schema": "b3ehive.master_sealed_map.v1",
+        "open_phase_complete": True,
+        "final_round_number": final_round_number,
+        "blind_manifest_sha256": _canonical_sha256(blind_manifest),
+        "candidates": sealed_entries,
+    }
+    _write_json(out_dir / "blind_manifest.json", blind_manifest)
+    _write_json(out_dir / "master_sealed_map.json", sealed_map)
+    print(json.dumps({
+        "status": "sealed",
+        "candidate_count": len(blind_entries),
+        "blind_manifest": str(out_dir / "blind_manifest.json"),
+        "master_sealed_map": str(out_dir / "master_sealed_map.json"),
+    }, indent=2))
+    return 0
+
+
+def cmd_blind_unseal(args: argparse.Namespace) -> int:
+    sealed = _read_json(pathlib.Path(args.sealed_map))
+    if sealed.get("open_phase_complete") is not True:
+        print("ERROR: sealed map is not marked open_phase_complete=true", file=sys.stderr)
+        return 1
+
+    verdicts_payload = _read_json(pathlib.Path(args.verdicts))
+    if verdicts_payload.get("blind_manifest_sha256") and verdicts_payload["blind_manifest_sha256"] != sealed.get("blind_manifest_sha256"):
+        print("ERROR: blind_manifest_sha256 mismatch between verdicts and sealed map", file=sys.stderr)
+        return 1
+    raw_verdicts = verdicts_payload.get("verdicts", [])
+    if not raw_verdicts:
+        print("ERROR: verdicts.json has no verdicts", file=sys.stderr)
+        return 2
+
+    cand_map = {c["candidate_id"]: c for c in sealed["candidates"]}
+    grouped: Dict[str, List[Dict[str, Any]]] = {cid: [] for cid in cand_map}
+    dropped_self_votes: List[Dict[str, Any]] = []
+
+    for v in raw_verdicts:
+        cid = str(v["candidate_id"])
+        if cid not in cand_map:
+            print(f"ERROR: verdict references unknown candidate_id '{cid}'", file=sys.stderr)
+            return 2
+        reviewer = str(v.get("reviewer_id", "")).strip()
+        author = str(cand_map[cid].get("author", "")).strip()
+        if reviewer and author and reviewer == author:
+            dropped_self_votes.append({"candidate_id": cid, "reviewer_id": reviewer})
+            continue
+        grouped[cid].append({
+            "reviewer_id": reviewer or "anonymous_reviewer",
+            "score": float(v["score"]),
+            "rank": int(v["rank"]) if "rank" in v and v["rank"] is not None else None,
+            "pass": bool(v.get("pass", True)),
+            "cited_evidence": str(v.get("cited_evidence", "")).strip(),
+        })
+
+    rows: List[Dict[str, Any]] = []
+    for cid, meta in cand_map.items():
+        vs = grouped[cid]
+        eligible = bool(meta["oracle_passed"]) and not bool(meta["regressed"])
+        disqualified_reason = ""
+        if not meta["oracle_passed"]:
+            disqualified_reason = "oracle_failed"
+        elif meta["regressed"]:
+            disqualified_reason = "guard_regressed"
+        elif not vs:
+            print(f"ERROR: eligible candidate '{cid}' has zero valid non-author verdicts", file=sys.stderr)
+            return 1
+
+        mean_score = round(sum(x["score"] for x in vs) / len(vs), 4) if vs else None
+        ranks = [x["rank"] for x in vs if x["rank"] is not None]
+        mean_rank = round(sum(ranks) / len(ranks), 4) if ranks else None
+        pass_votes = sum(1 for x in vs if x["pass"])
+        if eligible and vs and pass_votes == 0:
+            eligible = False
+            disqualified_reason = "all_reviewers_failed"
+
+        rows.append({
+            "candidate_id": cid,
+            "round": meta["round"],
+            "tree_sha": meta.get("tree_sha", ""),
+            "oracle_passed": meta["oracle_passed"],
+            "regressed": meta["regressed"],
+            "eligible": eligible,
+            "disqualified_reason": disqualified_reason,
+            "verdict_count": len(vs),
+            "mean_score": mean_score,
+            "mean_rank": mean_rank,
+            "pass_votes": pass_votes,
+        })
+
+    eligible_rows = [r for r in rows if r["eligible"]]
+    eligible_rows.sort(
+        key=lambda r: (
+            -(r["mean_score"] if r["mean_score"] is not None else float("-inf")),
+            r["mean_rank"] if r["mean_rank"] is not None else float("inf"),
+            r["round"],
+        )
+    )
+
+    selected = eligible_rows[0] if eligible_rows else None
+    final_round = int(sealed["final_round_number"])
+    over_opt = bool(selected is not None and selected["round"] < final_round)
+
+    # Sort full ranking table: eligible first in rank order, then disqualified by round.
+    disqualified_rows = sorted([r for r in rows if not r["eligible"]], key=lambda r: r["round"])
+    ranked_rows = eligible_rows + disqualified_rows
+
+    selection = {
+        "schema": "b3ehive.blind_selection.v1",
+        "final_round_number": final_round,
+        "selected_candidate_id": selected["candidate_id"] if selected else None,
+        "selected_round": selected["round"] if selected else None,
+        "selected_tree_sha": selected["tree_sha"] if selected else None,
+        "over_optimization_detected": over_opt,
+        "dropped_self_votes": dropped_self_votes,
+        "requires_master_fresh_rerun": selected is not None,
+        "ranking": ranked_rows,
+    }
+    if args.out:
+        _write_json(pathlib.Path(args.out), selection)
+    if args.ledger:
+        for r in ranked_rows:
+            _append_tsv(
+                pathlib.Path(args.ledger),
+                ["candidate_id", "round", "oracle_passed", "regressed", "verdict_count", "mean_score", "mean_rank", "eligible", "disqualified_reason"],
+                [
+                    r["candidate_id"], r["round"], str(r["oracle_passed"]).lower(),
+                    str(r["regressed"]).lower(), r["verdict_count"],
+                    "" if r["mean_score"] is None else f"{r['mean_score']:.4f}",
+                    "" if r["mean_rank"] is None else f"{r['mean_rank']:.4f}",
+                    str(r["eligible"]).lower(), r["disqualified_reason"],
+                ],
+            )
+
+    print(json.dumps(selection, indent=2, ensure_ascii=False))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="optimization_modes.py", description="b3ehive v3.2.0 optimization mode engine")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    # NGP-Boost
+    p_ni = sub.add_parser("ngp-init", help="Initialize bounded NGP candidate zoo (size Z)")
+    p_ni.add_argument("--zoo-size", type=int, default=5)
+    p_ni.add_argument("--min-zoo", type=int, default=None)
+    p_ni.add_argument("--good-accel", type=float, default=3.0)
+    p_ni.add_argument("--bad-inhibit", type=float, default=0.35)
+    p_ni.add_argument("--grace-rounds", type=int, default=2)
+    p_ni.add_argument("--subprime-tol", type=float, default=0.15)
+    p_ni.add_argument("--catastrophe-tol", type=float, default=0.40)
+    p_ni.add_argument("--anchor-sha", default="")
+    p_ni.add_argument("--out", required=True)
+    p_ni.set_defaults(func=cmd_ngp_init)
+
+    p_np = sub.add_parser("ngp-plan", help="Plan 3-good / 1-bad / 1-weird probing slots for next round")
+    p_np.add_argument("--state", required=True)
+    p_np.add_argument("--round", type=int, required=True)
+    p_np.add_argument("--probe-budget", type=int, default=5)
+    p_np.add_argument("--out", default="")
+    p_np.set_defaults(func=cmd_ngp_plan)
+
+    p_nu = sub.add_parser("ngp-update", help="Update NGP zoo after disjoint scout oracle evaluation")
+    p_nu.add_argument("--state", required=True)
+    p_nu.add_argument("--results", required=True)
+    p_nu.add_argument("--ledger", default="")
+    p_nu.add_argument("--inhibited-ledger", default="")
+    p_nu.set_defaults(func=cmd_ngp_update)
+
+    # Rubric
+    p_rc = sub.add_parser("rubric-cartesian", help="Build weighted rubric from Cartesian product of axes")
+    p_rc.add_argument("--axes", required=True)
+    p_rc.add_argument("--out", required=True)
+    p_rc.set_defaults(func=cmd_rubric_cartesian)
+
+    p_rv = sub.add_parser("rubric-validate", help="Validate frozen weighted rubric and print sha256")
+    p_rv.add_argument("--rubric", required=True)
+    p_rv.set_defaults(func=cmd_rubric_validate)
+
+    p_rs = sub.add_parser("rubric-score", help="Score a round against a frozen rubric (good/mid/poor)")
+    p_rs.add_argument("--rubric", required=True)
+    p_rs.add_argument("--grades", required=True)
+    p_rs.add_argument("--round", type=int, required=True)
+    p_rs.add_argument("--best-score", type=float, default=None)
+    p_rs.add_argument("--expected-sha", default="")
+    p_rs.add_argument("--ledger", default="")
+    p_rs.add_argument("--out", default="")
+    p_rs.set_defaults(func=cmd_rubric_score)
+
+    # Blind review
+    p_bs = sub.add_parser("blind-seal", help="Seal completed Mode 1 rounds for post-hoc blind review")
+    p_bs.add_argument("--rounds-manifest", required=True)
+    p_bs.add_argument("--out-dir", required=True)
+    p_bs.add_argument("--seed", type=int, default=None)
+    p_bs.set_defaults(func=cmd_blind_seal)
+
+    p_bu = sub.add_parser("blind-unseal", help="Unseal independent blind-review verdicts and rank rounds")
+    p_bu.add_argument("--sealed-map", required=True)
+    p_bu.add_argument("--verdicts", required=True)
+    p_bu.add_argument("--out", default="")
+    p_bu.add_argument("--ledger", default="")
+    p_bu.set_defaults(func=cmd_blind_unseal)
+
+    return p
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

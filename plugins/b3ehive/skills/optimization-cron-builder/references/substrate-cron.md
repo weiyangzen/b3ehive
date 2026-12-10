@@ -17,8 +17,8 @@ Log the choice as a `DECIDE` line with the expected duration and cost.
 
 ## Agent Runner
 
-Generated cron code must support Codex, Claude Code, Cursor,
-Grok Build, opencode, OpenClaw, and Hermes via a single agent-runner
+Generated cron code must support Codex, Claude Code, Cursor, Grok Build,
+opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP via a single agent-runner
 abstraction.
 
 Default platform selection:
@@ -40,9 +40,13 @@ Default platform selection:
 - `B3EHIVE_AGENT_PLATFORM=opencode` uses `opencode run`.
 - `B3EHIVE_AGENT_PLATFORM=openclaw` uses `openclaw agent`.
 - `B3EHIVE_AGENT_PLATFORM=hermes` uses `hermes chat`.
+- `B3EHIVE_AGENT_PLATFORM=antigravity` (or `agy`) uses `agy -p`.
+- `B3EHIVE_AGENT_PLATFORM=pi` uses `pi -p --no-session`.
+- `B3EHIVE_AGENT_PLATFORM=omp` uses `omp -p --no-session`.
 - `B3EHIVE_AGENT_PLATFORM=auto` may choose the first installed CLI from Codex,
   then Claude Code, then Cursor, then Grok Build, then opencode, then
-  OpenClaw, then Hermes.
+  OpenClaw, then Hermes, then Antigravity (`agy`), then Pi (`pi`), then OMP
+  (`omp`).
 
 Default command templates:
 
@@ -98,6 +102,23 @@ hermes chat ${HERMES_MODEL:+--model "$HERMES_MODEL"} \
   --toolsets "${HERMES_TOOLSETS:-skills,terminal}" \
   ${HERMES_SKILLS:+-s "$HERMES_SKILLS"} \
   -q "$(cat "$PROMPT_FILE")" > "$OUTPUT_FILE"
+
+# Antigravity (agy)
+(cd "$WORKER_REPO" && agy -p --dangerously-skip-permissions \
+  ${AGY_MODEL:+--model "$AGY_MODEL"} \
+  --add-dir "$WORKER_REPO" "$(cat "$PROMPT_FILE")") > "$OUTPUT_FILE"
+
+# Pi (pi-coding-agent)
+(cd "$WORKER_REPO" && pi -p --no-session \
+  ${PI_MODEL:+--model "$PI_MODEL"} \
+  ${PI_THINKING:+--thinking "$PI_THINKING"} \
+  "$(cat "$PROMPT_FILE")") > "$OUTPUT_FILE"
+
+# OMP (Oh My Pi)
+(cd "$WORKER_REPO" && omp -p --no-session \
+  ${OMP_MODEL:+--model "$OMP_MODEL"} \
+  ${OMP_THINKING:+--thinking "$OMP_THINKING"} \
+  "$(cat "$PROMPT_FILE")") > "$OUTPUT_FILE"
 ```
 
 Validate-only output must print the selected platform and resolved runner. If

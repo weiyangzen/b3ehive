@@ -204,15 +204,23 @@ theorem checkRuleOfTwo_sound (ir : StackIR) (h : checkRuleOfTwo ir = true) :
   | inl hp => exact Or.inl hp
   | inr hl => exact Or.inr hl
 
+def checkItemEmpirical (reqEmp : Bool) (n : ItemNode) : Bool :=
+  !reqEmp || (decide (0 < n.budgetLoc) && n.hasEstimateBasis && decide (0 < n.estLoc) && decide (n.estLoc ≤ n.budgetLoc))
+
 def checkItemsBounded (ir : StackIR) : Bool :=
-  ir.nodes.all (fun n => n.hasOracle && decide (n.budgetLoc ≤ ir.budgetCap))
+  ir.nodes.all (fun n => n.hasOracle && decide (n.budgetLoc ≤ ir.budgetCap) && checkItemEmpirical ir.requireEmpiricalBudget n)
 
 theorem checkItemsBounded_sound (ir : StackIR) (h : checkItemsBounded ir = true) :
     ItemsBounded ir := by
   intro n hn
   have h1 := List.all_eq_true.mp h n hn
-  simp at h1
-  exact h1
+  simp [checkItemEmpirical] at h1
+  rcases h1 with ⟨⟨hOr, hCap⟩, hEmp⟩
+  refine ⟨hOr, hCap, ?_⟩
+  intro hReq
+  simp [hReq] at hEmp
+  rcases hEmp with ⟨⟨⟨hPosB, hBasis⟩, hPosE⟩, hLe⟩
+  exact ⟨hPosB, hBasis, hPosE, hLe⟩
 
 /-- Master-only acceptance law: no ValidStep by a non-master produces an accept action. -/
 theorem master_only_acceptance {ir ir' : StackIR} {who : Actor} {nid : NodeId}

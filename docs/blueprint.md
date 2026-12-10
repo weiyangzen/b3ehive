@@ -19,6 +19,8 @@ The blueprint is the authority. A Gantt or todo view is a read-only projection.
   - oracle: verify/gates/ITEM-030.sh
   - tier: T1
   - budget: loc<5000
+  - est_loc: 3400
+  - estimate_basis: measured reference module src/hal/ (~3400 non-blank LOC)
   - canon: [A2, SPEC-12§4.4]
 ```
 
@@ -29,7 +31,10 @@ The blueprint is the authority. A Gantt or todo view is a read-only projection.
 | `depends_on` | no | ids this item needs; `other#ID` points into another blueprint and blocks acceptance only |
 | `owned_paths` | no | the only paths a worker may change |
 | `tier` | no | minimum evidence fidelity for `[x]`; lower evidence stops at `[_]` |
-| `budget` | no | size cap; an item estimated above it splits before claim |
+| `budget` | empirical | size cap (`loc<N <= cap`); required under v3.1 `budget_enforcement: "empirical"` |
+| `est_loc` | empirical | measured/estimated non-blank LOC (`0 < est_loc <= budget`); prevents paper budgets |
+| `estimate_basis` | empirical | concrete empirical citation (measured baseline LOC, file count, or reference path) |
+| `source_files` | learn shard | file count for 1:1 `Docs/learn/` shards; enforces `source_files * min_loc_per_learn_file <= est_loc <= budget` |
 | `canon` | no | canon ids that govern the item's design |
 | `layer` | no | strict layer gate: lower layers close first |
 

@@ -21,6 +21,8 @@ def render_one(doc: dict) -> str:
     opened = sum(1 for it in items if it["mark"] == " ")
     gantt_rel = doc["entry"].get("gantt") or doc["meta"].get("same_name_gantt") or vbs.expected_gantt(doc["rel_path"])
     title = pathlib.PurePosixPath(gantt_rel).stem.replace("_Gantt", "")
+    est_sum = sum(int(it["fields"]["est_loc"]) for it in items if it["fields"].get("est_loc", "").isdigit())
+    est_note = f" | Total Est LOC: **{est_sum:,}**" if est_sum > 0 else ""
 
     lines = [
         f"# {title} — Read-Only Gantt Projection",
@@ -28,9 +30,9 @@ def render_one(doc: dict) -> str:
         f"> **READ-ONLY PROJECTION** generated from `{doc['rel_path']}` (`blueprint_id: {bpid}`, `sha256: {doc['sha256'][:16]}`).",
         "> Do not edit manually or parse back as authority (b3ehive Law 1).",
         "",
-        f"- Items: **{len(items)}** | Accepted `[x]`: **{done}** | Submitted `[_]`: **{sub}** | Open `[ ]`: **{opened}**",
+        f"- Items: **{len(items)}** | Accepted `[x]`: **{done}** | Submitted `[_]`: **{sub}** | Open `[ ]`: **{opened}**{est_note}",
         "",
-        "| Layer | Mark | ID | Title | Budget | Depends On | Oracle |",
+        "| Layer | Mark | ID | Title | Est / Budget | Depends On | Oracle |",
         "|:---:|:---:|:---:|---|:---:|---|---|",
     ]
     by_layer = defaultdict(list)
@@ -40,8 +42,11 @@ def render_one(doc: dict) -> str:
         for it in by_layer[layer]:
             f = it["fields"]
             deps = f.get("depends_on", "—")
+            est = f.get("est_loc", "")
+            bgt = f.get("budget", "")
+            size_col = f"{int(est):,} / {bgt}" if est.isdigit() and bgt else (bgt or est)
             lines.append(
-                f"| `{layer}` | `[{it['mark']}]` | `{it['id']}` | {it['title']} | `{f.get('budget', '')}` | `{deps}` | `{f.get('oracle', '')}` |"
+                f"| `{layer}` | `[{it['mark']}]` | `{it['id']}` | {it['title']} | `{size_col}` | `{deps}` | `{f.get('oracle', '')}` |"
             )
 
     lines += ["", "```mermaid", "flowchart LR"]

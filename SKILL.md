@@ -1,6 +1,6 @@
 ---
 name: b3ehive
-description: Index of b3ehive 3.0's five portable swarm skills (compete, execution, learn, optimization, looper) with multi-layer blueprint stacks, Occam anti-Cartesian factoring, and Lean 4 formal verification.
+description: Index of b3ehive 3.2's five portable swarm skills (compete, execution, learn, optimization, looper) across Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP.
 ---
 
 # b3ehive
@@ -12,9 +12,9 @@ For user-facing orientation, read `docs/getting-started.md` and
 | Skill | Use |
 |---|---|
 | `compete-cron-builder` | hard choices, repair search, audits, coverage |
-| `execution-cron-builder` | one blueprint executed as a DAG |
+| `execution-cron-builder` | one blueprint or multi-layer stack executed as a DAG |
 | `learn-cron-builder` | understand, transform, translate, build a canon |
-| `optimization-cron-builder` | measured performance work or design refinement |
+| `optimization-cron-builder` | measured, design, open self-grill, NGP-Boost zoo, weighted rubric, or blind-review optimization |
 | `looper-cron-builder` | the shared loop and budget governance |
 
 Grokbot set: `grokbot/grokbot-<skill>-skill.zip`, unzipped into

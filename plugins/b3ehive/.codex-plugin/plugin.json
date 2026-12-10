@@ -1,7 +1,7 @@
 {
   "name": "b3ehive",
-  "version": "3.0.0+codex.20261128125500",
-  "description": "Five portable Codex swarm skills with multi-layer blueprint stacks, Occam anti-Cartesian factoring, and Lean 4 formal verification.",
+  "version": "3.2.0+codex.20261210204500",
+  "description": "Five portable Codex swarm skills with upgraded six-mode optimization (measured, design, open, ngp-boost, rubric, blind-review), multi-layer blueprint stacks, Occam anti-Cartesian factoring, and Lean 4 formal verification.",
   "author": {
     "name": "Weiyang",
     "url": "https://github.com/weiyangzen"
@@ -25,7 +25,7 @@
   "interface": {
     "displayName": "b3ehive",
     "shortDescription": "Five swarm skills bound by one core and one loop.",
-    "longDescription": "b3ehive packages five Codex skills: compete-cron-builder for oracle-first proposal competitions, execution-cron-builder for blueprint DAG execution with master-only acceptance, learn-cron-builder for understanding, transformation, translation, and canon building, optimization-cron-builder for measured and design-mode optimization, and looper-cron-builder for the shared attempt loop and budget governance.",
+    "longDescription": "b3ehive packages five Codex skills: compete-cron-builder for oracle-first proposal competitions, execution-cron-builder for blueprint DAG execution with master-only acceptance, learn-cron-builder for understanding, transformation, translation, and canon building, optimization-cron-builder for measured, design, open self-grill, NGP-Boost non-greedy probing, weighted rubric, and post-hoc blind-review optimization, and looper-cron-builder for the shared attempt loop and budget governance.",
     "developerName": "Weiyang",
     "category": "Productivity",
     "capabilities": [

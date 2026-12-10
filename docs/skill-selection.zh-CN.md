@@ -169,53 +169,64 @@ manifest 必须精确覆盖 scope。每个输出都必须追溯到 source row。
 
 ## `optimization-cron-builder`
 
-`optimization` 通常串行比较 candidate。它保留 baseline，测量一个 candidate，
-决定保留或回退，再用结果选择下一个 candidate。只有独立 hypothesis 需要同一
-轮比较时，才使用并行 `lanes`。
+`optimization` 按验证面提供六种模式：
+
+- `measured`：冻结 oracle 合同下的串行基准比较（`B3_STATS` 成对交替试验）；
+- `design`：按既定 design philosophy 产出架构研究（`Stage_*_AR`）；
+- `open`（模式 1）：开放式优化，`self-grill -> patch blueprint -> fix` 重复 `N` 轮；
+- `ngp-boost`（模式 1.X）：开放式 Non-Greedy Probing Boost，维护大小 `Z` 的候选池（zoo），每轮按 **3 好（3 倍加速）/ 1 坏（抑制）/ 1 奇怪（宽限期尝试）** 探测；
+- `rubric`（模式 2）：封闭式优化，冻结加权 `rubric.json`（内部可用正交轴笛卡尔积生成），按 **好/中/差（`good`/`mid`/`poor`）** 附证据评分并记录 `N` 轮分数轨迹；
+- `blind-review`（模式 3）：在模式 1 全部 `N` 轮跑完并锁存快照后，才去标识化开启独立非作者盲审，选出真正最优轮次。
 
 ### 适用场景
 
-- 目标是更快、更小、更省或更可靠；
-- 有 benchmark 可以测量目标；
+- 目标是更快、更小、更省、更简或更高质量；
+- 有 benchmark、加权 rubric 或非回归门禁可验证改进；
+- 需要多轮开放式自检、非贪心候选池探索或延后独立盲审；
 - 需要按照明确的 design philosophy 改进设计。
 
 ### 不适用场景
 
-- 没有 objective 或 oracle；
-- 任务只是比较方案；
-- 单个 correctness fix 没有 optimization target。
+- 没有任何 objective、rubric 或非回归门禁；
+- 任务只是一轮方案比选（用 `compete`）；
+- 单次正确性修复没有多轮优化目标。
 
 ### 最小输入
 
-Measured mode 需要 oracle contract、workload、baseline、tolerance、测量方
-法、instrument 和 budget。Design mode 需要 design philosophy 和 stage
-blueprint。
+- `measured`：oracle contract、workload、baseline、tolerance、测量方法、instrument 与 budget。
+- `design`：design philosophy 与 stage blueprint。
+- `open` / `blind-review`：目标仓库、非回归门禁、轮次上限 `N`（模式 3 另附独立盲审协议）。
+- `ngp-boost`：目标仓库、隔离 scout oracle、轮次上限 `N` 与候选池上限 `Z`。
+- `rubric`：冻结的加权 `rubric.json`（或笛卡尔积 `axes.json`，含好/中/差锚点）与轮次上限 `N`。
 
 ### 主要输出
 
-Measured mode 产生 before/after measurements、hypothesis ledger 和被接受的
-修改。Design mode 产生 authoritative AR blueprint 和每个 accepted item 的
-research document。
+- `measured`：before/after receipts、`hypotheses.tsv` 与被接受的修改。
+- `design`：authoritative AR blueprint 与每个 accepted item 的 research document。
+- `open`：`open_rounds.tsv`、增量追加的蓝图条目与 master 复跑验收的修复。
+- `ngp-boost`：`ngp_zoo_state.json`、`ngp_zoo_ledger.tsv`、抑制账本与 `oracle.full` 复验胜出修复。
+- `rubric`：跨 `N` 轮的 `rubric_scores.tsv` 分数轨迹与棘轮验收修复。
+- `blind-review`：每轮不可变快照、`blind_selection.json` 与 master 复跑验收的最优轮次。
 
 ### Prompt
 
 ```text
-Use optimization-cron-builder in measured mode.
-Target: reduce API p95 latency below 200 ms.
-Oracle: ./scripts/benchmark.sh.
-Record the baseline, workload, measurement method, and anti-gaming checks.
-Re-run the full oracle on fresh inputs after each candidate.
+Use optimization-cron-builder in ngp-boost mode (N=4, zoo Z=5).
+Run self-grill and 3-good (3x accelerate) / 1-bad (inhibit) / 1-weird (grace)
+probing on the disjoint scout oracle, patch the blueprint, and fix cleanly.
+Finalize on fresh oracle.full inputs before master acceptance.
 ```
 
 ### 验收
 
-baseline 必须可复现。每个 accepted change 都必须有 fresh before/after
-evidence。只有 agent 报告的 speedup 不算证据。
+baseline 必须可复现；冻结的 rubric 与合同不得漂移（`rubric_sha256`）；无证据的
+`good`/`mid` 评分自动降级为 `poor`；模式 3 盲审仅在 `open_phase_complete: true`
+后封包开启；只有 master 复跑通过才能验收 `[x]`。
 
 ### 常见误用
 
-不要把一次更快的本地运行称为优化结果。不要在看到 candidate 结果后修改
-benchmark。
+不要把单次本地运行或自吹摘要当作优化证据。不要在看到中间结果后篡改 benchmark 或
+rubric。不要把轮次号或 self-grill 说明泄露给模式 3 盲审评审员。
 
 ## `looper-cron-builder`
 

@@ -7,7 +7,7 @@ description: Grokbot only. Subagents run only as claude --dangerously-skip-permi
 
 ## Grokbot Gate
 
-Grokbot build of `execution-cron-builder`, b3ehive 3.0.0.
+Grokbot build of `execution-cron-builder`, b3ehive 3.2.0.
 This section overrides every runner, platform, transport, and subagent rule in
 this skill and in its references.
 
@@ -18,8 +18,8 @@ Load:
   `unzip grokbot-execution-cron-builder-skill.zip -d ~/.claude/skills/`
 - Any other host stops here and loads nothing from this directory: Claude Code,
   a `claude` subagent that grokbot started, Codex, Cursor, Grok Build without
-  grokbot, opencode, OpenClaw, and Hermes. Those hosts use the base skill
-  `execution-cron-builder` instead.
+  grokbot, opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP. Those hosts
+  use the base skill `execution-cron-builder` instead.
 
 Subagent runtime:
 
@@ -36,9 +36,9 @@ Subagent runtime:
   ```
 
 - No other runtime: no Grok subagent or task tool, no `grok`, `codex`, Cursor,
-  opencode, OpenClaw, or Hermes worker, no Codex TUI transport, and no
-  `--permission-mode` flag. Where the body or a reference names another runner,
-  read this runtime.
+  opencode, OpenClaw, Hermes, Antigravity (`agy`), Pi (`pi`), or OMP (`omp`)
+  worker, no Codex TUI transport, and no `--permission-mode` flag. Where the
+  body or a reference names another runner, read this runtime.
 - A runner that does not start with `claude -p --dangerously-skip-permissions`
   fails closed with its value. A missing `claude` binary stops the run with
   `user_action_required`; there is no fallback.
@@ -109,6 +109,8 @@ One file holds requirements and the checklist:
   - oracle: verify/gates/ID.sh
   - tier: T1
   - budget: loc<5000
+  - est_loc: 3400
+  - estimate_basis: measured reference module (~3400 non-blank LOC)
   - canon: [A2]
 ```
 
@@ -116,7 +118,11 @@ One file holds requirements and the checklist:
 - `other#ID` points into another blueprint and blocks acceptance, not work.
 - Reject duplicate ids, missing dependencies, cycles, unknown marks, and chains
   inferred from document order. When layers exist, close lower layers first.
-- Split an item whose estimate exceeds its budget before anyone claims it.
+- Under `budget_enforcement: "empirical"` (v3.1 default), every item declares
+  `budget`, `est_loc` (`0 < est_loc <= budget <= cap`), and `estimate_basis`
+  citing measured repo/reference LOC or `source_files` shard count; 1:1 `learn`
+  shards must satisfy `source_files * min_loc_per_learn_file <= est_loc <= budget`.
+  Split oversized monoliths before anyone claims them; paper budgets fail validation.
 - Regenerate the read-only same-name Gantt projection
   (`<name>_Blueprint.<ext>` → `<name>_Gantt.<ext>`) every tick and never parse
   it back. Rules: `references/execution-pattern.md` §2.
