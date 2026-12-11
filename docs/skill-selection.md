@@ -201,7 +201,7 @@ not treat a broad summary as proof of one-to-one coverage.
 - `design`: design philosophy and stage blueprint.
 - `open` / `blind-review`: target repository, non-regression gate, round cap `N` (plus blind reviewer protocol for Mode 3).
 - `ngp-boost`: target repository, disjoint scout oracle, round cap `N`, and zoo cap `Z`.
-- `rubric`: frozen weighted `rubric.json` (or Cartesian `axes.json`) with `good`/`mid`/`poor` anchors and round cap `N`.
+- `rubric`: frozen weighted `rubric.json` (or Cartesian `axes.json`) with `good`/`mid`/`poor` anchors and round cap `N`. Choose [linear or `well-v1`](rubric.md) before you freeze the digest.
 
 ### Main output
 
@@ -226,6 +226,9 @@ Finalize on fresh oracle.full inputs before master acceptance.
 Baselines reproduce, frozen rubrics and contracts never drift (`rubric_sha256`),
 unsubstantiated rubric grades downgrade to `poor`, deferred blind review starts
 only after `open_phase_complete: true`, and only master fresh re-runs accept.
+Pass the original full digest with `--expected-sha`. Compare only to the best
+verified score for that digest. Log and revert ties. Stage anonymized copies
+under the public aliases; `blind-seal` does not copy or sanitize file contents.
 
 ### Common misuse
 

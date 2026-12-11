@@ -4,9 +4,17 @@
 
 **五编排，一律，一环，Lean 4 形式化校验。**
 
-`v3.2.0` 正式版：大幅升级 [`optimization`](optimization-cron-builder/SKILL.md) 为六模式引擎（新增开放式 `open` 自检、Non-Greedy Probing Boost `ngp-boost` 候选池探索、加权笛卡尔积 `rubric` 封闭优化与延后独立 `blind-review` 盲审），并在 `v3.1.0` 多层 Blueprint 栈、奥卡姆反笛卡尔最小拆解、实证 LOC 预算门禁与零 Mathlib Lean `v4.34.0` 校验器 [`b3elean`](formal/b3elean/) 上全量集成。
-
 b3ehive 把编码 agent 编成蜂群。五个 skill 各司一类工作；共守一部短律，共用一个尝试循环；未经复跑，一概不收。
+
+## What's New in v3.3.0 · 本版更新
+
+Optimized by `gpt-6.3-astra xhigh`.
+
+- **少读 74.5% 的入口文本。** 五个 skill 的入口合计从 **9,047 降至 2,304 tokens**，六种优化模式全部保留。以 `open` 为例，算上共享规则和必读章节，从 4,529 降至 1,784 tokens。这是[静态输入计量](evals/README.zh-CN.md)，不是账单降幅。
+- **让短板在分数里显现。** 默认仍用线性评分。若不希望长处抵消明显短板，可启用势阱评分 `well-v1`。等权时，「中 / 中」与「好 / 差」的线性分都是 50，势阱分分别为 **50 和 29.29**。[运行示例](docs/rubric.zh-CN.md)。
+- **收紧验收。** 缺证据不得分，与已验证的历史最佳分打平也要回退。NGP 拒绝无效批次，先淘汰灾难性候选，再考虑保护期。盲审隐藏原始路径，丢弃自投，拒绝重复票。
+
+**从 v3.2 升级：** 开工前保存 `rubric-validate` 返回的完整摘要，用 `rubric-score --expected-sha` 传入。摘要改变或旧账本只有短哈希时，另开账本。切换公式前重算基线、校准目标。详见[迁移指南](docs/rubric.zh-CN.md)和[更新日志](CHANGELOG.md)。
 
 ## 五编排
 
@@ -127,13 +135,16 @@ skill 亮起时，日志给出本页的调用句。顺序是示意。
 ## 检查
 
 ```bash
+bin/b3ehive --version                          # 评分前核对版本
 scripts/check_all.sh                           # 同步、lint、单测、布局、平台与 b3elean 自检
 bin/b3ehive doctor --repo .                    # 过期安装与控制器
 scripts/validate_stack.sh stack <manifest>     # 多层 DAG、dag_ordered 路径、边界与 Gantt 投影
 scripts/verify_b3elean.sh stack <manifest>     # Lean 4.34 b3elean 认证（--cert 输出内核证人）
 ```
 
-`evals/scenarios.json`：二十四个行为场景（每 skill 至少三个）与消融矩阵。
+[32 个场景](evals/scenarios.json)为每个 skill 覆盖中文、非代码和对抗用例。
+[策略选择对照](evals/README.zh-CN.md)中，Ministral 从 27/32 提升到 32/32，Qwen 从 29/32 提升到 32/32。
+这是开发集上的动作选择，不是端到端 agent 任务通过率。
 
 ## v2 一览
 

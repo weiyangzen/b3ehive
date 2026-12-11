@@ -1,7 +1,7 @@
 {
   "name": "b3ehive",
-  "version": "3.2.0+codex.20261210204500",
-  "description": "Five portable Codex swarm skills with upgraded six-mode optimization (measured, design, open, ngp-boost, rubric, blind-review), multi-layer blueprint stacks, Occam anti-Cartesian factoring, and Lean 4 formal verification.",
+  "version": "3.3.0+codex.20261211230500",
+  "description": "Five compact Codex swarm skills with six optimization modes, linear and quadratic-well rubrics, multi-layer blueprint stacks, Occam factoring, and Lean 4 formal verification.",
   "author": {
     "name": "Weiyang",
     "url": "https://github.com/weiyangzen"

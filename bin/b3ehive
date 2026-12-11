@@ -11,19 +11,20 @@ usage() {
   cat <<USAGE
 b3ehive ${VERSION}
 
+  b3ehive --version    Show the installed version.
   b3ehive compete --question-type TYPE [--mock] "task" [compete options]
       Run a proposal competition. The runner comes from B3EHIVE_AGENT_RUNNER;
       --mock runs a dry competition.
   b3ehive optimize <ngp-init|ngp-plan|ngp-update|rubric-cartesian|rubric-validate|rubric-score|blind-seal|blind-unseal> [options]
-      Run mechanical helpers for v3.2.0 optimization modes (NGP-Boost zoo,
-      weighted Cartesian rubrics, and post-hoc blind-review seal/unseal).
+      Run mechanical helpers for v${VERSION} optimization modes (NGP-Boost zoo,
+      linear or well-v1 Cartesian rubrics, and post-hoc blind-review seal/unseal).
   b3ehive validate <stack|boundaries|export-ir> MANIFEST [options]
       Validate a multi-layer blueprint stack, check boundaries/Rule-of-Two,
       or export canonical JSON IR.
   b3ehive gantt MANIFEST [--repo-root DIR] [--check]
       Render or verify read-only same-name *_Gantt.md companions for a stack.
   b3ehive verify-lean <stack|oracle|self-check> [options]
-      Formally certify a blueprint stack or Lean oracle (`formal/b3elean/`).
+      Formally certify a blueprint stack or Lean oracle (formal/b3elean/).
   b3ehive doctor [--repo PATH]...
       Compare installed skills with this checkout; flag stale controllers.
   b3ehive sync     Sync core, loop, the Codex plugin package, and the grokbot set.
@@ -102,6 +103,7 @@ cmd_doctor() {
 }
 
 case "${1:-}" in
+  --version) printf 'b3ehive %s\n' "$VERSION" ;;
   compete) shift; cmd_compete "$@" ;;
   optimize) shift; python3 "${ROOT_DIR}/optimization-cron-builder/scripts/optimization_modes.py" "$@" ;;
   validate) shift; python3 "${ROOT_DIR}/execution-cron-builder/scripts/validate_blueprint_stack.py" "$@" ;;

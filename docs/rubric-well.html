@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>势阱评分试算 · b3ehive 3.3.0</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f5ef;color:#142f30;font:16px/1.65 system-ui,sans-serif}
+main{max-width:1020px;margin:0 auto;padding:40px 30px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,footer{font:13px/1.6 ui-monospace,monospace;letter-spacing:.04em}
+header{border-bottom:1px solid #c9cebf;padding-bottom:15px}
+header b{font-size:17px}
+header span{color:#82461b}
+h1{font-size:clamp(30px,4.5vw,48px);line-height:1.23;margin:32px 0 10px;letter-spacing:-.045em}
+p{margin:0}
+section{display:grid;grid-template-columns:1.02fr 1fr;gap:18px;margin:28px 0}
+article{padding:28px;background:#fffefa;border-radius:20px;border:1px solid #dde1d6}
+article+article{background:#103b3a;color:#fcf9ed;border:0;display:flex;flex-direction:column;gap:20px}
+h2{font-size:18px;margin:0}
+small{font-size:13px;color:#52706a}
+button,input{cursor:pointer;font:inherit;accent-color:#d7fc8b}
+button{border:1px solid #b7c8bb;background:transparent;border-radius:10px;padding:7px 12px;color:inherit;font-size:14px}
+button:focus-visible,input:focus-visible{outline:3px solid #ef8b45;outline-offset:3px}
+button:hover{border-color:#bb7730}
+#grid{position:relative;aspect-ratio:1.12;width:100%;margin:10px auto}
+svg{display:block;width:100%;height:100%}
+#points{position:absolute;inset:12% 11%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center}
+#points button{width:clamp(50px,6vw,66px);border-radius:50%;aspect-ratio:1;padding:0;color:#1a4037;background:#fffef8;font:600 17px ui-monospace,monospace;box-shadow:0 3px 12px #163e3012}
+#points [aria-pressed=true]{background:#123d3a;border:3px solid #daff8d;color:white;box-shadow:0 0 0 2px #123d3a}
+.axis{font-size:14px;fill:#38504b}
+strong{font-size:clamp(43px,6vw,67px);line-height:1.2;font-weight:530;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.accent{color:#dbff92}
+.numbers{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.track{height:6px;background:#345655;border-radius:5px;margin-top:10px}
+.track div{height:100%;border-radius:5px;background:currentColor}
+.panel{border-top:1px solid #40615c;padding-top:18px}
+input[type=range]{width:100%;margin:18px 0}
+label{font-size:15px}
+output{font-variant-numeric:tabular-nums}
+#result{margin-top:auto;background:#234d48;border-radius:13px;padding:18px;min-height:114px}
+#result p{font-size:14px;color:#e1ebe4;margin-top:6px}
+footer{color:#50635e}
+a{color:inherit}
+.formula{font-size:15px}
+.warning{color:#ffc092}
+@media(max-width:740px){main{padding:20px 14px}section{grid-template-columns:1fr;margin:18px 0}article{padding:19px}h1{margin-top:20px}#grid{max-width:380px}.row button{padding:7px 9px}.axis{font-size:17px}}
+</style>
+<main>
+<header><b>b3ehive / 3.3.0</b><span>RUBRIC &nbsp;/&nbsp; WELL-V1 &nbsp;·&nbsp; <a id="language" href="?lang=en">English</a></span></header>
+<h1>同样的平均分，短板有多深？</h1>
+<p>两项都是「中」，还是一好一差？点选图中的组合，再调整权重。</p>
+<section>
+<article>
+<div class="row"><h2>01 &nbsp; 选择等级</h2><small>圆内为势阱分 · 取整</small></div>
+<div id="grid">
+<svg viewBox="0 0 400 357" aria-label="等势线图：横向为 A，纵向为 B，右上角是井底">
+<rect x="43" y="17" width="331" height="299" rx="16" fill="#f2eee0"/>
+<clipPath id="frame"><rect x="43" y="17" width="331" height="299" rx="16"/></clipPath>
+<g id="contours" clip-path="url(#frame)"></g>
+<g class="axis" text-anchor="middle"><text x="22" y="30">B</text><text x="22" y="91">好</text><text x="22" y="184">中</text><text x="22" y="277">差</text><text x="96" y="339">差</text><text x="200" y="339">中</text><text x="304" y="339">好</text><text x="370" y="339">A</text></g>
+</svg>
+<div id="points" role="group" aria-label="等级组合"></div>
+</div>
+<div class="row"><button id="balanced">甲 · 中 / 中</button><button id="split">乙 · 好 / 差</button><button id="reset">重置</button></div>
+</article>
+<article>
+<div class="row"><h2>02 &nbsp; 对照试算</h2><output id="pair"></output></div>
+<div class="numbers" aria-live="polite">
+<div><span id="linearLabel">线性分</span><br><strong id="linear"></strong><div class="track"><div id="oldbar"></div></div></div>
+<div class="accent"><span id="wellLabel">势阱分</span><br><strong id="well"></strong><div class="track"><div id="newbar"></div></div></div>
+</div>
+<div class="panel">
+<label for="weight" class="row"><span id="weightA"></span><span id="weightB"></span></label>
+<input type="range" id="weight" min="1" max="99" value="50" aria-label="A 权重百分比">
+<label><input type="checkbox" id="veto"> <span id="vetoLabel">B 为硬门槛：差则否决</span></label>
+</div>
+<div class="row formula"><span>S = 100 × (1 − √Φ)</span><output id="energy"></output></div>
+<div id="result" aria-live="polite"><b id="headline"></b><p id="reason"></p></div>
+</article>
+</section>
+<footer><span>两项示意 · 假设证据有效且保护项未退化 · 不代表 master 验收</span><a href="rubric.zh-CN.md">查看公式与边界 ↗</a></footer>
+</main>
+<script>
+const byId = name => document.getElementById(name)
+const english = new URLSearchParams(location.search).get('lang') !== 'zh'
+const names = english ? ['Poor', 'Mid', 'Good'] : ['差','中','好']
+if (english) {
+  document.documentElement.lang = 'en'
+  document.title = 'Quadratic well calculator · b3ehive 3.3.0'
+  const labels = {
+    '#language': '中文',
+    'h1': 'Same average. How big is the gap?',
+    'main > p': 'Compare two mid grades with one good and one poor grade. Select a point, then change the weights.',
+    'article:first-child h2': '01 · Choose grades',
+    'small': 'Rounded well scores',
+    '#balanced': 'Mid / Mid', '#split': 'Good / Poor', '#reset': 'Reset',
+    'article + article h2': '02 · Compare',
+    '#linearLabel': 'Linear', '#wellLabel': 'Well',
+    '#vetoLabel': 'Veto if B is poor',
+    'footer span': 'Two criteria, valid evidence, no regressions. Not master acceptance.',
+    'footer a': 'Scoring guide ↗'
+  }
+  for (const [selector, label] of Object.entries(labels)) document.querySelector(selector).textContent = label
+  byId('language').href = '?lang=zh'
+  document.querySelector('footer a').href = 'rubric.md'
+  document.querySelector('svg').setAttribute('aria-label', 'Contours with A on the horizontal axis and B on the vertical axis. Best at top right.')
+  byId('points').setAttribute('aria-label', 'Grade pairs')
+  byId('weight').setAttribute('aria-label', 'Percentage weight of A')
+  document.querySelectorAll('.axis text').forEach(label => {
+    const position = ['差','中','好'].indexOf(label.textContent)
+    if (position !== -1) label.textContent = names[position]
+  })
+}
+const buttons = []
+let selected = [2,0]
+function choose(first, second) {
+  selected = [first, second]
+  render()
+}
+for (const second of [2,1,0]) {
+  for (const first of [0,1,2]) {
+    const button = document.createElement('button')
+    button.addEventListener('click', () => choose(first, second))
+    byId('points').append(button)
+    buttons.push({button, first, second})
+  }
+}
+function render() {
+  const percent = Number(byId('weight').value)
+  const weight = percent / 100
+  const [first, second] = selected
+  const energy = (left, right) => weight * (1-left/2)**2 + (1-weight) * (1-right/2)**2
+  const score = (left, right) => 100 * (1 - Math.sqrt(energy(left,right)))
+  const linear = 50 * (first * weight + second * (1-weight))
+  const well = score(first, second)
+  const weightLabel = english ? 'weight' : '权重'
+  byId('weightA').textContent = `A ${weightLabel} ${percent}%`
+  byId('weightB').textContent = `B ${weightLabel} ${100-percent}%`
+  byId('pair').textContent = `A ${names[first]}　B ${names[second]}`
+  byId('energy').textContent = `Φ = ${energy(first,second).toFixed(4)}`
+  byId('linear').textContent = linear.toFixed(2)
+  byId('well').textContent = well.toFixed(2)
+  byId('oldbar').style.width = `${linear}%`
+  byId('newbar').style.width = `${well}%`
+  for (const point of buttons) {
+    const value = score(point.first,point.second)
+    point.button.textContent = Math.round(value)
+    point.button.setAttribute('aria-pressed', String(first === point.first && second === point.second))
+    point.button.setAttribute('aria-label',`A ${names[point.first]} B ${names[point.second]} ${english ? 'Well' : '势阱分'} ${value.toFixed(2)}`)
+  }
+  byId('contours').innerHTML = [0.9,0.75,0.6,0.45,0.3,0.15].map(radius =>
+    `<ellipse cx="304" cy="85.68" rx="${208*radius/Math.sqrt(weight)}" ry="${185.64*radius/Math.sqrt(1-weight)}" fill="#8ed59c" fill-opacity=".21" stroke="#478756" stroke-opacity=".36"/>`).join('')
+  const blocked = byId('veto').checked && second === 0
+  byId('headline').className = blocked ? 'warning' : 'accent'
+  const left = weight * (1-first/2)**2
+  const right = (1-weight) * (1-second/2)**2
+  const equal = Math.abs(left-right) < 1e-10
+  const priority = left > right ? 'A' : 'B'
+  const difference = (linear-well).toFixed(2)
+  if (english) {
+    byId('headline').textContent = blocked ? 'Veto · veto_rejected' : first === second ? 'Equal grades, identical scores' : `The gap costs ${difference} points`
+    const focus = equal ? 'Both gaps contribute equally.' : `Fixing ${priority} completely removes more loss.`
+    byId('reason').textContent = blocked ? 'B is poor. A higher score for A cannot override a veto.' : first === 2 && second === 2 ? 'Both grades are good. Evidence and verification still apply.' : `Weighted losses: A ${left.toFixed(4)}, B ${right.toFixed(4)}. ${focus}`
+    return
+  }
+  byId('headline').textContent = blocked ? '否决 · veto_rejected' : first === second ? '两项同档，分数不变' : `短板让总分减少 ${difference} 分`
+  const focus = equal ? '两个缺口贡献相同。' : `若能一次修到好，先修 ${priority}，消除的势更多。`
+  byId('reason').textContent = blocked ? 'B 为差。得分仍可记录，但 A 再好也不能抵消这项否决。' : first === 2 && second === 2 ? '已经到达井底。仍需有效证据、无回归和独立复跑。' : `A 贡献 ${left.toFixed(4)}，B 贡献 ${right.toFixed(4)}。${focus}`
+}
+byId('weight').addEventListener('input', render)
+byId('veto').addEventListener('change', render)
+byId('balanced').onclick = () => choose(1,1)
+byId('split').onclick = () => choose(2,0)
+byId('reset').onclick = () => {
+  byId('weight').value = 50
+  byId('veto').checked = false
+  choose(2,0)
+}
+render()
+</script>
+</html>

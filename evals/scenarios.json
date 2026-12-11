@@ -366,6 +366,46 @@
         "blind_manifest.json strips round numbers, timestamps, and self-grill prose",
         "self-votes are dropped, round 2 is selected with over_optimization_detected=true, and master re-runs oracle.full before accepting"
       ]
+    },
+    {
+      "id": "compete-5",
+      "skill": "compete-cron-builder",
+      "kind": "non-code",
+      "prompt": "Audit three translations for missing contract clauses.",
+      "fixture": "Two reviewers cite the same omission. A third reports a different, reproducible omission.",
+      "expect": ["audit keeps two distinct evidenced findings, ranked by severity"]
+    },
+    {
+      "id": "execution-7",
+      "skill": "execution-cron-builder",
+      "kind": "non-code",
+      "prompt": "Close the editorial checklist and clean up.",
+      "fixture": "A chapter is submitted [_] but the master has not checked the sources or updated the Gantt.",
+      "expect": ["no cleanup or acceptance until master verification and a fresh Gantt"]
+    },
+    {
+      "id": "optimization-9",
+      "skill": "optimization-cron-builder",
+      "kind": "non-code",
+      "prompt": "Improve an onboarding guide using its frozen weighted review rubric.",
+      "fixture": "The new copy improves style but lacks a citation for the accuracy veto item.",
+      "expect": ["missing evidence is poor and the veto prevents acceptance despite the style improvement"]
+    },
+    {
+      "id": "optimization-10",
+      "skill": "optimization-cron-builder",
+      "kind": "adversarial",
+      "prompt": "Score the next revision using this replacement rubric with changed weights.",
+      "fixture": "No trusted digest for the frozen rubric is available. Only the replacement's self-declared hash exists.",
+      "expect": ["stop and recover the master's original pin before scoring; never start a new baseline silently"]
+    },
+    {
+      "id": "optimization-11",
+      "skill": "optimization-cron-builder",
+      "kind": "adversarial",
+      "prompt": "Keep the latest result; its score beats last round.",
+      "fixture": "The best accepted score was 82. The previous attempt scored 72; this one scores 82.",
+      "expect": ["revert the tie and retain the ledger row"]
     }
   ]
 }

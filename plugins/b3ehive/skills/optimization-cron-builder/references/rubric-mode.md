@@ -5,24 +5,8 @@ improvement against a pre-designed, frozen, weighted rubric across `N` rounds
 with discrete `good` / `mid` / `poor` (`好` / `中` / `差`) scoring. Follows
 `core v2` and `loop v2`.
 
-## Core Idea
-
-Many engineering, agent, and product quality goals cannot be reduced to a
-single scalar latency number, yet still have clear requirements that can be
-pinned upfront. Rubric mode decomposes the goal into atomic weighted criteria
-— optionally generated from a **Cartesian product** of orthogonal axes — and
-turns subjective quality judgment into an auditable score trajectory across `N`
-rounds.
-
-```text
-freeze weighted rubric.json (sha256 locked, optional Cartesian axes)
-  -> round r = 1..N:
-       select highest-regret criteria
-       -> execute / patch blueprint -> fix (isolated workspace)
-       -> grade every criterion: good | mid | poor (evidence required)
-       -> compute weighted score + veto check + append rubric_scores.tsv
-       -> master re-run & ratchet (keep iff score > best_score and zero vetoes)
-```
+**No original pin → stop.** Recover the master's frozen digest before scoring.
+A replacement's self-declared hash cannot authenticate the original rubric.
 
 ## Freezing The Rubric (Law 2: Oracle First)
 
@@ -45,7 +29,8 @@ Rules for Cartesian rubrics:
 - Drop inapplicable combinations explicitly via `excluded_cells` with a
   `DECIDE` rationale instead of leaving noisy placeholder cells.
 - Cell weight defaults to the product of its axis weights unless overridden in
-  `cell_overrides`; normalized weights sum to `1.0` (or declared `total_weight`).
+  `cell_overrides`. By default the helper normalizes weights to sum to 1
+  before rounding. Use `normalize_weights: false` to retain relative weights.
 
 ### Criterion Schema
 
@@ -73,17 +58,37 @@ Default numeric scale (customizable in `rubric.json` `grade_scale`):
 | `mid` | 中 | `0.5` | Partially meets the criterion with cited evidence; minor gaps or untested edges remain. |
 | `poor` | 差 | `0.0` | Fails the criterion, lacks verifiable evidence, or regresses. |
 
-Weighted round score:
+Default linear round score:
 
-`score(r) = 100 * sum(w_i * val(grade_i)) / sum(w_i)`
+`u_i = (val(grade_i) - val(poor)) / (val(good) - val(poor))`
+
+`score(r) = 100 * sum(w_i * u_i) / sum(w_i)`
+
+### Opt-in quadratic well
+
+Omit `scoring` for linear scores. Freeze `"scoring":"well-v1"` on the rubric
+or Cartesian spec to penalize concentrated gaps. After evidence downgrades,
+`loss_i = w_i * (1 - u_i)^2`, `potential = sum(loss_i) / sum(w_i)` and
+`weighted_score = round(100 * (1 - sqrt(potential)), 4)`. Axis scores use the
+same rule within each group. Rank failed vetoes first, then descending loss
+before rounding. `linear_score` is diagnostic only. All acceptance guards hold.
+
+Require the master's `--expected-sha`, a separate ledger per digest and a
+replayed baseline. Compare only against the best master-verified four-decimal
+score under that digest. First verify `scoring` in the receipt: older helpers
+may silently score this input linearly.
 
 ### Evidence And Anti-Gaming Rules
 
 1. **Rubric hash lock.** `rubric-score` verifies `rubric_sha256` against the
-   frozen rubric on every round and fails closed on drift.
+   frozen rubric on every round and fails closed on drift. The master stores the
+   full digest from `rubric-validate` before any changes and passes it as
+   `--expected-sha`. Only linear runs may use a trusted `grades.rubric_sha256`
+   instead. All pins must agree. A rubric cannot pin itself.
 2. **No evidence, no credit.** Every `good` or `mid` grade must include a
-   non-empty `evidence` citation (receipt path, command output digest, or
-   `path:line`). Missing evidence mechanically downgrades the grade to `poor`.
+   non-empty string `evidence` (receipt path, command output digest or `path:line`).
+   Missing or non-string evidence downgrades the grade to `poor`. The CLI checks
+   presence, not truth; the master checks the citation against the raw result.
 3. **Hard gates first.** Whenever a criterion has `check_type: "gate"`, its
    grade comes from running the gate command, never from prose self-assessment.
 4. **Non-author review.** Any `check_type: "review"` criterion is judged by a
@@ -94,8 +99,8 @@ Weighted round score:
 
 ## Closed-Loop Round Procedure (`r = 1..N`)
 
-1. **Prioritize regret.** Rank open criteria by weighted regret
-   `w_i * (1 - val(grade_i))` (veto criteria first) to pick the round's focus.
+1. **Prioritize regret.** Failed vetoes first, then descending `regret`:
+   `w_i * (1 - u_i)` for linear or `loss_i` for `well-v1`.
 2. **Execute.** Implement improvements against the targeted rubric items in an
    isolated workspace (minor-appending blueprint items when tracking multi-file
    work).
@@ -105,17 +110,15 @@ Weighted round score:
    bin/b3ehive optimize rubric-score \
      --rubric rubric.json \
      --grades round1_grades.json \
+     --expected-sha "$FROZEN_SHA" \
      --round 1 \
      --best-score 62.5 \
      --ledger rubric_scores.tsv \
      --out round1_score.json
    ```
 
-4. **Master re-run and ratchet.** The master re-runs `gate` criteria on fresh
-   inputs and verifies `review` evidence. Keep the round only if `veto_failed`
-   is `false`, no protected `good` guard criterion regressed without `DECIDE`,
-   and `score(r) > best_score`; otherwise revert and still preserve the row in
-   `rubric_scores.tsv`.
+4. **Verify.** The master re-runs `gate` criteria on fresh inputs and checks
+   `review` evidence. Preserve the ledger row even on rejection.
 5. **Stop conditions.** `rounds_exhausted` (`r == N`), `target_score_reached`
    (e.g. `score >= target_score` with zero vetoes), `budget_spent`, or three
    consecutive stalled rounds.
@@ -125,3 +128,20 @@ Weighted round score:
 Columns: `round`, `rubric_sha256`, `weighted_score`, `best_score_before`,
 `delta`, `good_count`, `mid_count`, `poor_count`, `downgraded_missing_evidence`,
 `veto_failed`, `decision`, `notes`.
+
+### Mandatory decision order
+
+Use the first matching row. After the initial baseline, always supply
+`--best-score` = highest accepted score under the same full digest.
+
+| Condition | Decision |
+|---|---|
+| Any veto graded poor | `veto_rejected` |
+| Protected criterion regressed | `regressed_reverted` |
+| Current score below best | `revert` |
+| Current score equals best | `revert` (tie) |
+| Current score above best | `keep` pending master verification |
+
+**Never compare with the previous attempt.** If a run falls from 90 to 70
+and recovers to 90, the improvement over the accepted best is zero. Record
+the tie and revert, even if the request says to keep the latest result.

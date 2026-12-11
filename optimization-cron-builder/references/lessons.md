@@ -25,3 +25,14 @@ Added four iterative optimization modes alongside `measured` and `design`:
 - Mode 2 (`rubric`): closed-loop weighted rubric (with optional Cartesian product construction) and `good`/`mid`/`poor` evidence-backed scoring (`references/rubric-mode.md`).
 - Mode 3 (`blind-review`): deferred post-hoc anonymized blind review across all Mode 1 rounds after open optimization ends (`references/open-and-blind-mode.md`).
 - Mechanical CLI engine in `scripts/optimization_modes.py` (exposed as `bin/b3ehive optimize`).
+
+## 3.3.0
+
+- Name the original digest and the comparison score explicitly. On the
+  32-case development set, both model families initially kept a tie over
+  a weaker last attempt. Both reverted it with the ordered decision table.
+- Use `well-v1` only when gaps should not cancel. On the five-item template,
+  546 of 5,778 non-veto pairs reversed order. Recalibrate rather than copying
+  a linear target. A score is not a master receipt.
+- Reject invalid scout batches before state changes. Catastrophic loss beats
+  grace. Keep raw paths private and bind review votes to the current seal.

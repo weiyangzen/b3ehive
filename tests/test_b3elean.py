@@ -44,6 +44,8 @@ class B3ELeanTests(unittest.TestCase):
         self.assertIn("kernel cert verified", r.stdout)
 
     def test_b3elean_rejects_corrupted_ir_invariants(self):
+        build = run_vl("self-check", "--b3elean-dir", str(B3ELEAN_DIR))
+        self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
         tmp = pathlib.Path(tempfile.mkdtemp())
         manifest = make_fixture(tmp)
         ir_path = tmp / "ir.json"
