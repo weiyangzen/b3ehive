@@ -21,6 +21,17 @@ class PlatformCompatibilityTests(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
 
+    def test_cli_package_and_plugin_share_the_release_version(self):
+        version = (ROOT / "VERSION").read_text().strip()
+        package = json.loads((ROOT / "package.json").read_text())
+        plugin = json.loads((ROOT / "plugins/b3ehive/.codex-plugin/plugin.json").read_text())
+        self.assertEqual(package["version"], version)
+        self.assertEqual(plugin["version"].split("+")[0], version)
+        for option in ("--version", "--help"):
+            result = subprocess.run([str(BIN), option], capture_output=True, text=True, check=True)
+            self.assertEqual(result.stdout.splitlines()[0], f"b3ehive {version}")
+            self.assertEqual(result.stderr, "")
+
     def test_project_install_antigravity_pi_omp(self):
         cases = [
             ("antigravity", ".agents/skills"),

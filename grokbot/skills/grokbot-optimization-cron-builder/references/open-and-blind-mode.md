@@ -95,11 +95,23 @@ Why defer blind review until after round `N`:
    - `blind_pack/blind_manifest.json` (reviewer-visible inputs only);
    - `blind_pack/master_sealed_map.json` (master-only alias-to-round mapping).
 
+   Each round must name the author and boolean `oracle_passed` and `regressed`.
+   The helper emits paths, not files. Keep the pack private. In a separate
+   reviewer root, stage the public manifest and read-only copies using the
+   private map's source paths and the matching public candidate's aliases
+   (`cand_NN/snapshot`, `cand_NN/diff`, `cand_NN/receipt`). Do not use links
+   back to the source. Block review on missing inputs or identifying content.
+
 2. **Independent non-author review.** Launch one or more fresh, read-only,
    non-author reviewers (prefer a different model family). Each reviewer
    inspects the anonymized snapshot artifacts and raw oracle receipts, never
    the actor's summaries, and emits typed verdicts (`rank`, `score`, `pass`,
    `rationale`, `cited_evidence`) in `verdicts.json`. Self-votes are void.
+   Require a named `reviewer_id`, a finite score and a boolean pass. A second
+   vote for the same candidate from the same reviewer invalidates the batch.
+   Include `blind_manifest_sha256` from the master in the verdict envelope.
+   Each seal has a fresh `seal_id` even when aliases repeat; a mismatched
+   digest stops unsealing. Legacy envelopes without a digest are not bound.
 
 3. **Unseal and select.** Run:
 

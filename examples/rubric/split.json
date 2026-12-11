@@ -1,0 +1,6 @@
+{
+  "grades": [
+    {"id": "setup", "grade": "good", "evidence": "Synthetic example: setup produced the expected output."},
+    {"id": "recovery", "grade": "poor", "evidence": "Synthetic example: missing input is not documented."}
+  ]
+}

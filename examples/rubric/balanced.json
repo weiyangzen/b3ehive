@@ -1,0 +1,6 @@
+{
+  "grades": [
+    {"id": "setup", "grade": "mid", "evidence": "Synthetic example: one prerequisite was not listed."},
+    {"id": "recovery", "grade": "mid", "evidence": "Synthetic example: the guide names the error but omits the fix."}
+  ]
+}

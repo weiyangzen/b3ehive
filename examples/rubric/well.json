@@ -1,0 +1,29 @@
+{
+  "schema": "b3ehive.rubric.v1",
+  "title": "Guide review: first run and recovery",
+  "scoring": "well-v1",
+  "criteria": [
+    {
+      "id": "setup",
+      "weight": 1,
+      "check_type": "review",
+      "oracle": "review:follow the setup steps in an empty workspace",
+      "anchors": {
+        "good": "The documented steps produce the expected output.",
+        "mid": "Setup needs one undocumented prerequisite.",
+        "poor": "Setup fails or needs multiple undocumented steps."
+      }
+    },
+    {
+      "id": "recovery",
+      "weight": 1,
+      "check_type": "review",
+      "oracle": "review:repeat the run after removing the input file",
+      "anchors": {
+        "good": "The guide identifies the error and explains how to recover.",
+        "mid": "The guide identifies the error but omits the fix.",
+        "poor": "The guide does not identify the error."
+      }
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 
 **Five swarm skills. One law. One loop. Verified in Lean 4.**
 
-[![Release: v3.2.0](https://img.shields.io/badge/Release-v3.2.0-brightgreen)](https://github.com/weiyangzen/b3ehive/releases/tag/v3.2.0)
+[![Version: v3.3.0](https://img.shields.io/badge/Version-v3.3.0-brightgreen)](CHANGELOG.md)
 [![Lean 4.34](https://img.shields.io/badge/Lean-4.34.0-blueviolet)](formal/b3elean/)
 [![Codex](https://img.shields.io/badge/Codex-Skill-blue)](https://github.com/openai/codex)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-Skill-orange)](https://docs.anthropic.com/en/docs/claude-code)
@@ -22,7 +22,15 @@ b3ehive arranges coding agents into a hive. Each skill is a different arrangemen
 for a different kind of work. All five obey one short law, share one attempt
 loop, and accept nothing they have not re-run.
 
-> **v3.1 + v3.2 highlights:** empirical anti-paper-budget LOC gates & strengthened Lean 4 proof (`v3.1.0`), a six-mode `optimization` upgrade (`open` self-grill, `ngp-boost` 3-good/1-bad/1-weird probing with a size-`Z` zoo, weighted Cartesian `rubric`, and deferred post-hoc `blind-review`), plus first-class **Antigravity (`agy`)**, **Pi (`pi`)**, and **OMP (`omp`)** compatibility (`v3.2.0`). See [What's New: v3.1 + v3.2 Major Upgrades](#whats-new-v31--v32-major-upgrades).
+## What's New in v3.3.0
+
+Optimized by `gpt-6.3-astra xhigh`.
+
+- **Less to read.** The five skill entry files went from **9,047 to 2,304 tokens (−74.5%)**. All six optimization modes remain. Loading `open` with its shared rules and required section went from 4,529 to 1,784 tokens. These are [static input counts](evals/README.md), not billing estimates.
+- **A score that exposes weak spots.** Linear scoring remains the default. Opt in to `well-v1` when one strong result should not offset a major gap. With equal weights, `mid / mid` and `good / poor` both score 50 linearly. The new scores are **50 and 29.29**. [Run the example](docs/rubric.md).
+- **Stricter acceptance.** Missing evidence earns no credit. A tie with the best verified result reverts. NGP rejects invalid batches and removes catastrophic probes before grace. Blind review hides source paths, drops self-votes and rejects duplicate votes.
+
+**Upgrading from v3.2?** Save the full digest from `rubric-validate` before work. Pass it to `rubric-score --expected-sha`. Start a fresh ledger for a new digest or a legacy short hash. Replay the baseline and recalibrate targets before switching formulas. See the [migration guide](docs/rubric.md) and [changelog](CHANGELOG.md).
 
 ## The Five
 
@@ -190,14 +198,17 @@ commands and a direct competition runner.
 ## Check
 
 ```bash
+bin/b3ehive --version                         # check the release before scoring
 scripts/check_all.sh                          # sync, lint, unit tests, layout, platforms, b3elean self-check
 bin/b3ehive doctor --repo .                   # stale installs and controllers
 scripts/validate_stack.sh stack <manifest>    # multi-layer DAG, dag_ordered paths, boundaries, gantt
 scripts/verify_b3elean.sh stack <manifest>    # Lean 4.34 b3elean certified check (--cert for kernel witness)
 ```
 
-`evals/scenarios.json` holds twenty-four behavior scenarios, at least three per skill, and the
-ablation matrix that decides which mechanisms stay.
+The [32 scenarios](evals/scenarios.json) include Chinese, non-code and adversarial
+cases for every skill. In the [paired policy-choice check](evals/README.md),
+Ministral went from 27/32 to 32/32 and Qwen from 29/32 to 32/32. These are
+action choices on a development set, not end-to-end agent runs.
 
 ## v2 At A Glance
 

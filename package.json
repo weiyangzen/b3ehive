@@ -2,7 +2,7 @@
   "name": "b3ehive",
   "slug": "b3ehive",
   "displayName": "b3ehive - Five Swarm Skills",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Five portable agent swarm skills for Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP: compete, execution, learn, optimization (measured, design, open, ngp-boost, rubric, blind-review), and looper, with multi-layer stacks, Occam anti-Cartesian factoring, and Lean 4 formal verification.",
   "author": "weiyangzen",
   "license": "MIT",
@@ -56,6 +56,7 @@
     "self-grill",
     "non-greedy-probing",
     "rubric",
+    "well-v1",
     "blind-review"
   ],
   "engines": {
@@ -79,6 +80,7 @@
     "docs/",
     "SKILL.md",
     "README.md",
+    "README.zh-CN.md",
     "PRIVACY.md",
     "TERMS.md",
     "LICENSE",
@@ -89,7 +91,10 @@
     "VERSION",
     "config.yaml",
     "CHANGELOG.md",
-    "examples/"
+    "examples/",
+    "!**/.lake/**",
+    "!**/__pycache__/**",
+    "!**/*.pyc"
   ],
   "openclaw": {
     "entry": "SKILL.md",

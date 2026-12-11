@@ -81,6 +81,11 @@ mapped to an isolated workspace or clean patch/delta off the base anchor SHA):
 
 Use the bundled helper (exposed via `bin/b3ehive optimize`):
 
+Each results candidate needs a finite numeric `score` and an explicit boolean
+`oracle_passed`. Invalid batches do not update state. Either `catastrophe` or
+`oracle_catastrophe` marks a hard failure. Below the leader's catastrophe
+floor even a passing probe loses its survivor slot.
+
 ```bash
 # 1. Initialize bounded zoo (size Z)
 bin/b3ehive optimize ngp-init --zoo-size 6 --grace-rounds 2 --out ngp_zoo_state.json

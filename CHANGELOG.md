@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.3.0 — 2026-12-11
+
+- Reduced five entry files from 9,047 to 2,304 `o200k_base` tokens. Shared core
+  and loop rules load once per identical context. All six optimization modes
+  still have separate instructions. See [evaluation methods](evals/README.md).
+- Added opt-in `well-v1` scoring to direct and Cartesian rubrics. Receipts
+  include potential, the linear comparison score and weighted axis scores.
+  Default scoring stays linear. See the [worked example](docs/rubric.md).
+- **Migration:** scoring needs an external full SHA-256. A trusted grades pin
+  is sufficient only for linear runs. Pins must agree. Archive old short-hash
+  ledgers; do not mix digests. Rebuild baselines when the formula changes.
+- Reject invalid weights and scales. Downgrade missing or non-text evidence
+  before veto, guard and strict four-decimal best-score checks.
+- Require finite NGP scores and explicit boolean oracle results. Honor both
+  catastrophe flags and the loss threshold, including during grace.
+- Keep original paths and stop reasons in the private blind map. Each seal
+  gets a new ID. Stage sanitized copies separately. Reject duplicate,
+  unnamed and malformed votes and discard self-votes.
+- Added reproducible two-model policy comparisons, exhaustive template
+  scoring tests and a clean-build check for the Lean rejection test.
+
 ## 3.2.0 — 2026-12-10
 
 - Major `optimization-cron-builder` upgrade adding four iterative optimization

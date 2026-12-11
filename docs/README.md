@@ -34,6 +34,7 @@ not a real run.
 | [Agent Platform Compatibility](agent-platforms.md) | [Agent 平台兼容性](agent-platforms.zh-CN.md) |
 | [Getting Started](getting-started.md) | [开始使用](getting-started.zh-CN.md) |
 | [Skill Selection and Use](skill-selection.md) | [Skill 选择与使用](skill-selection.zh-CN.md) |
+| [Rubric Scoring and Migration](rubric.md) | [Rubric 评分与迁移](rubric.zh-CN.md) |
 | [v1 to v2 Migration](migration-v1-v2.md) | [v1 到 v2 迁移](migration-v1-v2.zh-CN.md) |
 | [Writing Style](writing-style.md) | [写作规范](writing-style.zh-CN.md) |
 

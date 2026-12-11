@@ -197,7 +197,7 @@ manifest 必须精确覆盖 scope。每个输出都必须追溯到 source row。
 - `design`：design philosophy 与 stage blueprint。
 - `open` / `blind-review`：目标仓库、非回归门禁、轮次上限 `N`（模式 3 另附独立盲审协议）。
 - `ngp-boost`：目标仓库、隔离 scout oracle、轮次上限 `N` 与候选池上限 `Z`。
-- `rubric`：冻结的加权 `rubric.json`（或笛卡尔积 `axes.json`，含好/中/差锚点）与轮次上限 `N`。
+- `rubric`：冻结的加权 `rubric.json`（或笛卡尔积 `axes.json`，含好/中/差锚点）与轮次上限 `N`。冻结摘要前选择[线性或势阱评分](rubric.zh-CN.md)。
 
 ### 主要输出
 
@@ -222,6 +222,8 @@ Finalize on fresh oracle.full inputs before master acceptance.
 baseline 必须可复现；冻结的 rubric 与合同不得漂移（`rubric_sha256`）；无证据的
 `good`/`mid` 评分自动降级为 `poor`；模式 3 盲审仅在 `open_phase_complete: true`
 后封包开启；只有 master 复跑通过才能验收 `[x]`。
+用 `--expected-sha` 传入原始完整摘要。只与同一摘要下已验证的最高分比较，平分记账后回退。
+按公开别名另行准备匿名副本；`blind-seal` 不复制文件，也不对内容脱敏。
 
 ### 常见误用
 
