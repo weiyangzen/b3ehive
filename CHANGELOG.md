@@ -48,12 +48,12 @@
   and **OMP (`omp` / Oh My Pi)** across `scripts/install_skills.sh` (`--target antigravity|agy|pi|omp|all`,
   user roots `~/.gemini/config/skills`, `~/.pi/agent/skills`, `~/.omp/agent/skills`
   and project roots `.agents/skills`, `.pi/skills`, `.omp/skills`), `bin/b3ehive doctor`,
-  `core/substrate-cron.md`, `config.yaml`, `core/grokbot-gate.md`, `package.json`,
+  `core/substrate-cron.md`, `config.yaml`, `package.json`,
   `plugins/b3ehive/plugin.json` (native Antigravity plugin manifest), and
   `tests/test_platforms.py`.
 - Added unit tests (`tests/test_optimization_modes.py`, `tests/test_platforms.py`),
   eval scenarios (`optimization-5`..`optimization-8` in `evals/scenarios.json`),
-  synced Codex/Antigravity plugin, grokbot builds, and bilingual docs (`README`,
+  synced Codex/Antigravity plugin, and bilingual docs (`README`,
   `docs/agent-platforms`, `docs/getting-started`, `docs/skill-selection`,
   `docs/concepts`).
 
@@ -80,7 +80,7 @@
   under empirical mode while staying backward-compatible with v3.0.0 `cap_only` IR.
 - Read-only Gantt projection (`render_stack_gantt.py`): displays `Est / Budget`
   per item and total estimated LOC in the header.
-- Updated templates, docs, skills, Codex plugin, grokbot set, and unit tests to 3.1.0.
+- Updated templates, docs, skills, Codex plugin, and unit tests to 3.1.0.
 
 ## 3.0.0 — 2026-11-28
 
@@ -111,29 +111,9 @@
   `rfl`), external `leanchecker`, read-only `Specs/` tamper guard, and strict
   standard-axiom allowlist (`{propext, Classical.choice, Quot.sound}` — rejects
   `sorryAx`, custom axioms, and `native_decide`).
-- All five skills, Codex plugin, grokbot skill set, templates, docs, evals, and
+- All five skills, Codex plugin, templates, docs, evals, and
   package move to 3.0.0.
 
-## 2.3.1 — 2026-11-07
-
-- grokbot: new grokbot-only skill set. Each of the five skills gets a
-  `grokbot-<skill>` build, packed as `grokbot/grokbot-<skill>-skill.zip` for
-  `unzip ... -d ~/.claude/skills/`.
-- grokbot: every build opens with a gate. Only grokbot loads it; other hosts,
-  `claude` subagents included, stop and use the base skill.
-- grokbot: every subagent call uses only `claude --dangerously-skip-permissions`
-  as its agent runtime. The runner template fixes `-p` and the flag, any other
-  runner fails closed, and a missing `claude` stops with
-  `user_action_required`. `references/substrate-cron.md` names only that
-  runtime; Codex, Cursor, and other host adapters are dropped.
-- `scripts/build_grokbot.py` builds the set reproducibly from the base skills,
-  `core/grokbot-gate.md`, and `core/grokbot-runtime.md`; `--check` runs in
-  `scripts/check_all.sh`.
-- install: `scripts/install_skills.sh --target grokbot`; `bin/b3ehive sync`
-  rebuilds the set and `bin/b3ehive doctor` checks installed `grokbot-*`
-  copies.
-- lint: grokbot gate, runtime, and dropped-adapter checks; 7 new unit tests.
-- All five skills, the Codex plugin, and the package move to 2.3.1.
 
 ## 2.2.0 — 2026-10-16
 
