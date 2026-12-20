@@ -85,13 +85,6 @@ controller 管理的 JSON-RPC、共享 Codex daemon、`codex exec` 以及不经�
 service tier 或 worker count；优先使用目标仓库或 operator 的显式策略，否则
 使用本机 Codex 默认值并记录实际 route。
 
-默认 runner：
-
-```bash
-claude -p --model "${CLAUDE_MODEL:-sonnet}" --effort "${CLAUDE_EFFORT:-max}" \
-  --permission-mode "${CLAUDE_PERMISSION_MODE:-auto}" \
-  --add-dir "{workspace}" < "{prompt_file}" > "{output_file}"
-```
 
 默认 Cursor runner：
 
@@ -175,5 +168,5 @@ hermes chat --toolsets "${HERMES_TOOLSETS:-skills,terminal}" \
 - YAML frontmatter 至少包含 `name` 和 `description`；Codex、Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi 和 OMP 都可以复用这个形态。
 - frontmatter 保持可移植。避免 OpenClaw conservative parser 可能跳过的嵌套 YAML。
 - 平台差异放在短兼容性段落、references 或 generated config 中。除非 workflow 真正不同，不要 fork 主说明。
-- 通用 orchestration 文案使用 "agent runner"。Codex 模板必须使用 task-local tmux 中的 interactive `codex` TUI；其他平台模板可以使用 `claude -p`、`scripts/run_cursor_agent.py`、`grok --always-approve`、`opencode run`、`openclaw agent`、`hermes chat`、`agy -p`、`pi -p` 或 `omp -p`。
+- 通用 orchestration 文案使用 "agent runner"。Codex 模板必须使用 task-local tmux 中的 interactive `codex` TUI；其他平台模板可以使用 `scripts/run_cursor_agent.py`、`grok --always-approve`、`opencode run`、`openclaw agent`、`hermes chat`、`agy -p`、`pi -p` 或 `omp -p`。
 - cleanup gates 应检查当前 selected runner 的 live process，而不是只查 `codex` process。

@@ -105,13 +105,6 @@ repository does not prescribe a Codex model, provider, effort, service tier, or
 worker count; explicit target-repository/operator policy wins, otherwise the
 installed Codex defaults are used and the resolved route is recorded.
 
-Default runner:
-
-```bash
-claude -p --model "${CLAUDE_MODEL:-sonnet}" --effort "${CLAUDE_EFFORT:-max}" \
-  --permission-mode "${CLAUDE_PERMISSION_MODE:-auto}" \
-  --add-dir "{workspace}" < "{prompt_file}" > "{output_file}"
-```
 
 Default Cursor runner:
 
@@ -207,7 +200,7 @@ bypass the required task-local tmux + interactive TUI + `/goal` transport.
   truly differs.
 - Use "agent runner" for generic orchestration text. Codex templates use the
   interactive `codex` TUI in task-local tmux; other platform templates may use
-  `claude -p`, `scripts/run_cursor_agent.py`, `grok --always-approve`,
+  `scripts/run_cursor_agent.py`, `grok --always-approve`,
   `opencode run`, `openclaw agent`, `hermes chat`, `agy -p`, `pi -p`, or
   `omp -p`.
 - For cleanup gates, check for a live process matching the selected runner,
