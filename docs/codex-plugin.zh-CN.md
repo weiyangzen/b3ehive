@@ -26,7 +26,7 @@ root skill directories 仍然是 source of truth。plugin 目录中的副本是�
 
 当消费者是 Codex，并且希望一次安装全部五个 b3ehive skills 时，使用 Codex plugin。
 
-当消费者是 Claude Code、opencode、OpenClaw、Hermes，或需要 project-local `SKILL.md` layout 时，使用 portable skill installer：
+当消费者是 opencode、OpenClaw、Hermes，或需要 project-local `SKILL.md` layout 时，使用 portable skill installer：
 
 ```bash
 scripts/install_skills.sh --target all --scope user

@@ -5,7 +5,6 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")/.." && pwd)"
 VERSION="$(cat "${ROOT_DIR}/VERSION")"
 SKILLS=(compete-cron-builder execution-cron-builder learn-cron-builder optimization-cron-builder looper-cron-builder)
-GROKBOT_SKILLS=("${SKILLS[@]/#/grokbot-}")
 
 usage() {
   cat <<USAGE
@@ -27,7 +26,7 @@ b3ehive ${VERSION}
       Formally certify a blueprint stack or Lean oracle (formal/b3elean/).
   b3ehive doctor [--repo PATH]...
       Compare installed skills with this checkout; flag stale controllers.
-  b3ehive sync     Sync core, loop, the Codex plugin package, and the grokbot set.
+  b3ehive sync     Sync core, loop, and the Codex plugin package.
   b3ehive lint     Structure and lexicon lint for the five skills.
   b3ehive check    Every repository check.
 USAGE
@@ -61,14 +60,13 @@ cmd_doctor() {
       *) usage >&2; exit 2 ;;
     esac
   done
-  local roots=("$HOME/.codex/skills" "$HOME/.claude/skills" "$HOME/.cursor/skills" "${GROK_SKILLS_HOME:-$HOME/.grok/skills}"
+  local roots=("$HOME/.codex/skills" "$HOME/.cursor/skills" "${GROK_SKILLS_HOME:-$HOME/.grok/skills}"
                "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills" "${OPENCLAW_SKILLS_HOME:-$HOME/.openclaw/skills}"
                "${HERMES_SKILLS_HOME:-$HOME/.hermes/skills}" "${ANTIGRAVITY_SKILLS_HOME:-$HOME/.gemini/config/skills}"
                "${PI_SKILLS_HOME:-$HOME/.pi/agent/skills}" "${OMP_SKILLS_HOME:-$HOME/.omp/agent/skills}")
   for root in "${roots[@]}"; do
-    for skill in "${SKILLS[@]}" "${GROKBOT_SKILLS[@]}"; do
+    for skill in "${SKILLS[@]}"; do
       local dst="${root}/${skill}" src="${ROOT_DIR}/${skill}"
-      [[ "$skill" == grokbot-* ]] && src="${ROOT_DIR}/grokbot/skills/${skill}"
       [[ -e "$dst" ]] || continue
       if [[ -L "$dst" ]]; then
         echo "ok      ${dst} -> $(readlink "$dst")"
@@ -78,7 +76,7 @@ cmd_doctor() {
         if [[ "$want" == "$have" && "$(digest "$dst")" == "$want" ]]; then
           echo "ok      ${dst} (${VERSION})"
         else
-          echo "STALE   ${dst}: reinstall with scripts/install_skills.sh$([[ "$skill" == grokbot-* ]] && echo ' --target grokbot')"; status=1
+          echo "STALE   ${dst}: reinstall with scripts/install_skills.sh"; status=1
         fi
       else
         echo "STALE   ${dst}: unstamped copy (v1 or manual); reinstall"; status=1
@@ -110,8 +108,7 @@ case "${1:-}" in
   gantt) shift; python3 "${ROOT_DIR}/execution-cron-builder/scripts/render_stack_gantt.py" "$@" ;;
   verify-lean) shift; python3 "${ROOT_DIR}/execution-cron-builder/scripts/verify_lean.py" "$@" ;;
   doctor) shift; cmd_doctor "$@" ;;
-  sync) "${ROOT_DIR}/scripts/sync_core.sh"; "${ROOT_DIR}/scripts/sync_loop.sh"; "${ROOT_DIR}/scripts/sync_codex_plugin.sh"
-        python3 "${ROOT_DIR}/scripts/build_grokbot.py" ;;
+  sync) "${ROOT_DIR}/scripts/sync_core.sh"; "${ROOT_DIR}/scripts/sync_loop.sh"; "${ROOT_DIR}/scripts/sync_codex_plugin.sh" ;;
   lint) python3 "${ROOT_DIR}/scripts/lint_skills.py" ;;
   check) "${ROOT_DIR}/scripts/check_all.sh" ;;
   -h|--help|help|"") usage ;;

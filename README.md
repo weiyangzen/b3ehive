@@ -7,7 +7,6 @@
 [![Version: v3.3.0](https://img.shields.io/badge/Version-v3.3.0-brightgreen)](CHANGELOG.md)
 [![Lean 4.34](https://img.shields.io/badge/Lean-4.34.0-blueviolet)](formal/b3elean/)
 [![Codex](https://img.shields.io/badge/Codex-Skill-blue)](https://github.com/openai/codex)
-[![Claude Code](https://img.shields.io/badge/Claude%20Code-Skill-orange)](https://docs.anthropic.com/en/docs/claude-code)
 [![Cursor](https://img.shields.io/badge/Cursor-Skill-black)](https://cursor.com)
 [![Grok Build](https://img.shields.io/badge/Grok%20Build-Skill-red)](https://x.ai/cli)
 [![opencode](https://img.shields.io/badge/opencode-Skill-green)](https://opencode.ai)
@@ -16,7 +15,7 @@
 [![Antigravity](https://img.shields.io/badge/Antigravity-Skill%20%2B%20Plugin-4285F4)](https://antigravity.google/docs/skills)
 [![Pi](https://img.shields.io/badge/Pi-Skill-teal)](https://pi.dev)
 [![OMP](https://img.shields.io/badge/OMP-Skill-indigo)](https://github.com/can1357/oh-my-pi)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0%20(MIT%20No%20Claude)-crimson.svg)](LICENSE)
 
 b3ehive arranges coding agents into a hive. Each skill is a different arrangement
 for a different kind of work. All five obey one short law, share one attempt
@@ -136,7 +135,6 @@ checks.
 | Target | User skill path |
 |---|---|
 | Codex | `~/.codex/skills/<skill>/` |
-| Claude Code | `~/.claude/skills/<skill>/` |
 | Cursor | `~/.cursor/skills/<skill>/` |
 | Grok Build | `~/.grok/skills/<skill>/` |
 | opencode | `~/.config/opencode/skills/<skill>/` |
@@ -146,11 +144,6 @@ checks.
 | Pi (`pi`) | `~/.pi/agent/skills/<skill>/` (project: `.pi/skills/<skill>/`) |
 | OMP (`omp`) | `~/.omp/agent/skills/<skill>/` (project: `.omp/skills/<skill>/`) |
 
-Grokbot uses its own set: `unzip grokbot/grokbot-<skill>-skill.zip -d
-~/.claude/skills/`, or `scripts/install_skills.sh --target grokbot`. Only
-grokbot loads those skills, and their subagents run only as
-`claude --dangerously-skip-permissions`. Details:
-[docs/agent-platforms.md](docs/agent-platforms.md#grokbot-skill-set).
 
 Codex plugin: `codex plugin marketplace add weiyangzen/b3ehive` then
 `codex plugin add b3ehive@b3ehive`. Platform details:
@@ -249,7 +242,7 @@ Rules moved out of skill bodies live in each skill's `references/lessons.md`.
 | Mode 2 (`rubric`) | — | Closed-loop optimization against a frozen weighted `rubric.json` (optional Cartesian axis product + `excluded_cells`), graded `good`/`mid`/`poor` with mandatory evidence and `veto` gates (`rubric_scores.tsv`) |
 | Mode 3 (`blind-review`) | — | Runs Mode 1 (`open`) for `N` rounds untouched, then seals and runs anonymized independent blind review across all rounds after `open_phase_complete: true` to select the best round and catch over-optimization |
 | Optimization CLI | — | `bin/b3ehive optimize <ngp-init\|ngp-plan\|ngp-update\|rubric-cartesian\|rubric-validate\|rubric-score\|blind-seal\|blind-unseal>` backed by `optimization-cron-builder/scripts/optimization_modes.py` |
-| Agent platforms | 7 portable targets + `grokbot` | Added first-class **Antigravity (`agy`)**, **Pi (`pi`)**, and **OMP (`omp`)** install roots (`--target antigravity\|agy\|pi\|omp\|all`), headless runner contracts, `doctor` checks, and native Antigravity plugin manifest (`plugins/b3ehive/plugin.json`) |
+| Agent platforms | 9 portable targets | Added first-class **Antigravity (`agy`)**, **Pi (`pi`)**, and **OMP (`omp`)** install roots (`--target antigravity\|agy\|pi\|omp\|all`), headless runner contracts, `doctor` checks, and native Antigravity plugin manifest (`plugins/b3ehive/plugin.json`) |
 
 ### v3.1.0 — Empirical LOC Anti-Paper-Budget Gate & Strengthened Lean 4 Proof
 
@@ -276,20 +269,6 @@ Closes the `v3.0.0` loophole where an unsplit 20k+ LOC monolith or 300-file `lea
 
 Detail: [Multi-Layer, Factoring, And Lean 4](docs/multi-layer-and-anti-cartesian.md) and [CHANGELOG.md](CHANGELOG.md).
 
-## What's New In v2.3.1
-
-| | v2.2.0 | v2.3.1 |
-|---|---|---|
-| grokbot | shares the Grok Build install | own set: five `grokbot-<skill>` builds |
-| package | skill directories | `grokbot/grokbot-<skill>-skill.zip`, `unzip ... -d ~/.claude/skills/` |
-| who loads | any host that finds the skill | grokbot only; other hosts, `claude` subagents included, stop |
-| subagent runtime | per platform, `auto` picks the first CLI | only `claude --dangerously-skip-permissions`; no fallback |
-| other-host files | in every copy | Codex, Cursor, and Codex TUI transport files dropped |
-| build | — | `scripts/build_grokbot.py`, reproducible, `--check` in `bin/b3ehive check` |
-| install and doctor | seven targets | `--target grokbot`; `doctor` checks `grokbot-*` copies |
-
-The flag removes every permission check, so `--add-dir` names the claim
-workspace only. Full list: [CHANGELOG.md](CHANGELOG.md).
 
 ## Repository
 
@@ -302,7 +281,6 @@ workspace only. Full list: [CHANGELOG.md](CHANGELOG.md).
 - `tests/`: unit tests for compete, optimization modes, stack validation, Lean 4, platforms, and lint
 - `scripts/`: install, sync, lint, checks
 - `plugins/b3ehive/`: Codex & Antigravity plugin package (`.codex-plugin/plugin.json` + `plugin.json`)
-- `grokbot/`: grokbot-only skill set and zip packages (generated)
 - `docs/`: [concepts](docs/concepts.md), [blueprint](docs/blueprint.md),
   [platforms](docs/agent-platforms.md), [Codex plugin](docs/codex-plugin.md),
   [getting started](docs/getting-started.md), [skill selection](docs/skill-selection.md),
@@ -312,4 +290,4 @@ workspace only. Full list: [CHANGELOG.md](CHANGELOG.md).
 
 `b3` = Blueprint, Batch, Behavior. `hive` = swarm intelligence.
 
-MIT © Weiyang ([@weiyangzen](https://github.com/weiyangzen))
+MITNC-1.0 (MIT + No Claude) © Weiyang ([@weiyangzen](https://github.com/weiyangzen))

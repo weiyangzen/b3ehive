@@ -4,14 +4,13 @@
 
 安装和第一次调用请先阅读[开始使用](getting-started.zh-CN.md)。
 
-b3ehive skills 使用可移植的 `SKILL.md` 目录约定。同一组 skill 目录可以安装到 Codex、Claude Code、Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi 和 OMP，不需要为不同平台维护多份 skill 正文。
+b3ehive skills 使用可移植的 `SKILL.md` 目录约定。同一组 skill 目录可以安装到 Codex、Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi 和 OMP，不需要为不同平台维护多份 skill 正文。
 
 ## 支持目标
 
 | Target | User install root | Project install root | Invocation |
 |---|---|---|---|
 | Codex | `~/.codex/skills/<skill>/SKILL.md` | `.codex/skills/<skill>/SKILL.md` | 在 prompt 中提到 skill 名称，例如 `Use execution-cron-builder ...` |
-| Claude Code | `~/.claude/skills/<skill>/SKILL.md` | `.claude/skills/<skill>/SKILL.md` | 使用 `/skill-name` 或在 prompt 中提到 skill 名称 |
 | Cursor | `~/.cursor/skills/<skill>/SKILL.md` | `.cursor/skills/<skill>/SKILL.md` | 在 Cursor agent thread 中提到 skill 名称 |
 | Grok Build | `~/.grok/skills/<skill>/SKILL.md` | `.grok/skills/<skill>/SKILL.md` | 提到 skill 名称，或使用 `/skill-name` |
 | opencode | `~/.config/opencode/skills/<skill>/SKILL.md` | `.opencode/skills/<skill>/SKILL.md` | 在 prompt 中提到 skill 名称，或引用 skill path |
@@ -39,7 +38,7 @@ Cursor 和 Grok Build 复用同一套 `name` / `description` frontmatter。Grok 
 `--always-approve`；`grok -p`、`grok agent stdio` 和 `grok agent serve` 默认
 是 ask，除非设置该 flag 或 `_meta.yoloMode`。
 
-仓库根目录的 `SKILL.md` 是 b3ehive skill index。实际安装到 Codex、Claude Code、
+仓库根目录的 `SKILL.md` 是 b3ehive skill index。实际安装到 Codex、
 Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi 和 OMP 的是这五个
 skill 目录。
 
@@ -53,39 +52,6 @@ Antigravity (`agy`) 从 `~/.gemini/config/skills/`（全局）与 `.agents/skill
 
 这些 runner 细节属于 reference。第一次调用 skill 不需要先阅读它们。
 
-## Grokbot 专用 skill 集
-
-`grokbot/` 存放五个 skill 的 grokbot 专用构建。每个基础 skill 生成
-`grokbot-<skill>`，打包为 `grokbot/grokbot-<skill>-skill.zip`。grokbot 加载时执行：
-
-```bash
-unzip grokbot-<skill>-skill.zip -d ~/.claude/skills/
-```
-
-`scripts/install_skills.sh --target grokbot` 对五个包执行同一命令。`--target all`
-不包含 grokbot 集。
-
-Claude Code 同样读取 `~/.claude/skills`，因此 skill 正文自带门禁：
-
-- 只有 grokbot 加载 `grokbot-*` skill。其他宿主（包括 grokbot 启动的 `claude`
-  子代理）一律停止，改用基础 skill。
-- 所有 subagent 调用只使用 `claude --dangerously-skip-permissions` 作为 agent
-  runtime。不允许其他 runner，不回退，不加 `--permission-mode`。
-
-grokbot runner：
-
-```bash
-claude -p --dangerously-skip-permissions \
-  --model "${CLAUDE_MODEL:-sonnet}" --effort "${CLAUDE_EFFORT:-max}" \
-  --add-dir "{workspace}" < "{prompt_file}" > "{output_file}"
-```
-
-该 flag 关闭全部权限检查，claim 的 task root 是唯一边界，`--add-dir` 只指向该
-claim 的 workspace。
-
-`scripts/build_grokbot.py` 由基础 skill、`core/grokbot-gate.md` 和
-`core/grokbot-runtime.md` 生成该集合。不要手改 `grokbot/`；改源文件后运行
-`bin/b3ehive sync`。集合过期时 `scripts/check_all.sh` 失败。
 
 ## Runner Contract
 
@@ -119,7 +85,7 @@ controller 管理的 JSON-RPC、共享 Codex daemon、`codex exec` 以及不经�
 service tier 或 worker count；优先使用目标仓库或 operator 的显式策略，否则
 使用本机 Codex 默认值并记录实际 route。
 
-默认 Claude Code runner：
+默认 runner：
 
 ```bash
 claude -p --model "${CLAUDE_MODEL:-sonnet}" --effort "${CLAUDE_EFFORT:-max}" \
@@ -195,18 +161,18 @@ hermes chat --toolsets "${HERMES_TOOLSETS:-skills,terminal}" \
 
 生成的 cron guards 可以暴露这些设置：
 
-| Shared setting | Codex / Claude / Cursor / Grok | opencode / OpenClaw / Hermes | Antigravity / Pi / OMP |
+| Shared setting | Codex / Cursor / Grok | opencode / OpenClaw / Hermes | Antigravity / Pi / OMP |
 |---|---|---|---|
-| `B3EHIVE_AGENT_PLATFORM=codex\|claude\|cursor\|grok\|opencode\|openclaw\|hermes\|antigravity\|pi\|omp` | `CODEX_MODEL`, `CLAUDE_MODEL`, `CURSOR_MODEL`, `GROK_MODEL` | `OPENCODE_MODEL`, `OPENCLAW_AGENT`, `HERMES_MODEL` | `AGY_MODEL`, `PI_MODEL`, `OMP_MODEL` |
-| `B3EHIVE_AGENT_RUNNER` | `CODEX_REASONING_EFFORT`, `CLAUDE_EFFORT`, `CURSOR_API_KEY`, `GROK_EFFORT` | `OPENCODE_VARIANT`, `OPENCLAW_THINKING`, `HERMES_TOOLSETS` | `PI_THINKING`, `OMP_THINKING` |
-| `B3EHIVE_AGENT_WORKSPACE` | `CODEX_SERVICE_TIER`, `CLAUDE_PERMISSION_MODE` | `OPENCODE_AGENT`, `OPENCLAW_PROFILE`, `HERMES_SKILLS` | `ANTIGRAVITY_SKILLS_HOME`, `PI_SKILLS_HOME`, `OMP_SKILLS_HOME` |
+| `B3EHIVE_AGENT_PLATFORM=codex\|cursor\|grok\|opencode\|openclaw\|hermes\|antigravity\|pi\|omp` | `CODEX_MODEL`, `CURSOR_MODEL`, `GROK_MODEL` | `OPENCODE_MODEL`, `OPENCLAW_AGENT`, `HERMES_MODEL` | `AGY_MODEL`, `PI_MODEL`, `OMP_MODEL` |
+| `B3EHIVE_AGENT_RUNNER` | `CODEX_REASONING_EFFORT`, `CURSOR_API_KEY`, `GROK_EFFORT` | `OPENCODE_VARIANT`, `OPENCLAW_THINKING`, `HERMES_TOOLSETS` | `PI_THINKING`, `OMP_THINKING` |
+| `B3EHIVE_AGENT_WORKSPACE` | `CODEX_SERVICE_TIER` | `OPENCODE_AGENT`, `OPENCLAW_PROFILE`, `HERMES_SKILLS` | `ANTIGRAVITY_SKILLS_HOME`, `PI_SKILLS_HOME`, `OMP_SKILLS_HOME` |
 
 当用户显式设置 `B3EHIVE_AGENT_RUNNER` 时，非 Codex 平台应把它作为 authoritative command template，并在 validate-only 输出中打印。Codex 只能用它定制 TUI 参数，不能绕过 task-local tmux + interactive TUI + `/goal` transport。
 
 ## Skill Authoring Rules
 
 - 每个 skill 保持为一个目录，包含 `SKILL.md`，以及可选的 `references/`、`scripts/`、`templates/`、`agents/`。
-- YAML frontmatter 至少包含 `name` 和 `description`；Codex、Claude Code、Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi 和 OMP 都可以复用这个形态。
+- YAML frontmatter 至少包含 `name` 和 `description`；Codex、Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi 和 OMP 都可以复用这个形态。
 - frontmatter 保持可移植。避免 OpenClaw conservative parser 可能跳过的嵌套 YAML。
 - 平台差异放在短兼容性段落、references 或 generated config 中。除非 workflow 真正不同，不要 fork 主说明。
 - 通用 orchestration 文案使用 "agent runner"。Codex 模板必须使用 task-local tmux 中的 interactive `codex` TUI；其他平台模板可以使用 `claude -p`、`scripts/run_cursor_agent.py`、`grok --always-approve`、`opencode run`、`openclaw agent`、`hermes chat`、`agy -p`、`pi -p` 或 `omp -p`。

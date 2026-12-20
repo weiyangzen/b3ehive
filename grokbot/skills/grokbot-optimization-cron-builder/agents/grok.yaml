@@ -1,7 +1,0 @@
-interface:
-  display_name: "Grokbot Optimization"
-  short_description: "Measured, design, open, NGP-Boost, rubric, or blind-review optimization (claude --dangerously-skip-permissions subagents)"
-  default_prompt: "Use $grokbot-optimization-cron-builder: choose measured, design, open, ngp-boost, rubric, or blind-review mode, freeze the oracle or rubric first, and accept only master-verified improvements."
-
-policy:
-  allow_implicit_invocation: true

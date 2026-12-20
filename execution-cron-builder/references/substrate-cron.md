@@ -17,7 +17,7 @@ Log the choice as a `DECIDE` line with the expected duration and cost.
 
 ## Agent Runner
 
-Generated cron code must support Codex, Claude Code, Cursor, Grok Build,
+Generated cron code must support Codex, Cursor, Grok Build,
 opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP via a single agent-runner
 abstraction.
 
@@ -34,7 +34,6 @@ Default platform selection:
   and budgets them; every enabled child is an independent execution and consumes
   the same global transport, turn, request-rate, in-flight, and outstanding-
   request limits rather than hiding behind its parent worker.
-- `B3EHIVE_AGENT_PLATFORM=claude` uses `claude -p`.
 - `B3EHIVE_AGENT_PLATFORM=cursor` uses `scripts/run_cursor_agent.py`.
 - `B3EHIVE_AGENT_PLATFORM=grok` uses `grok --always-approve --prompt-file`.
 - `B3EHIVE_AGENT_PLATFORM=opencode` uses `opencode run`.
@@ -44,7 +43,7 @@ Default platform selection:
 - `B3EHIVE_AGENT_PLATFORM=pi` uses `pi -p --no-session`.
 - `B3EHIVE_AGENT_PLATFORM=omp` uses `omp -p --no-session`.
 - `B3EHIVE_AGENT_PLATFORM=auto` may choose the first installed CLI from Codex,
-  then Claude Code, then Cursor, then Grok Build, then opencode, then
+  then Cursor, then Grok Build, then opencode, then
   OpenClaw, then Hermes, then Antigravity (`agy`), then Pi (`pi`), then OMP
   (`omp`).
 
@@ -70,10 +69,6 @@ tmux -S "$TASK_ROOT/tmux.sock" paste-buffer -b goal -t "$SESSION" -d
 # Generated controller polls `capture-pane -p -J`; timeout fails without Enter.
 tmux -S "$TASK_ROOT/tmux.sock" send-keys -t "$SESSION" C-m
 
-# Claude Code
-claude -p --model "${CLAUDE_MODEL:-sonnet}" --effort "${CLAUDE_EFFORT:-max}" \
-  --permission-mode "${CLAUDE_PERMISSION_MODE:-auto}" \
-  --add-dir "$WORKER_REPO" < "$PROMPT_FILE" > "$OUTPUT_FILE"
 
 # Cursor
 python3 "$B3EHIVE_ROOT/scripts/run_cursor_agent.py" \

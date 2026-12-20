@@ -158,7 +158,7 @@ processes on the host.
 
 ## Other Agent Platforms
 
-The controller may expose adapters for Claude Code, Cursor, Grok Build,
+The controller may expose adapters for Cursor, Grok Build,
 opencode, OpenClaw, or Hermes. Preserve explicit platform settings and validate
 each adapter's own identity. `B3EHIVE_AGENT_RUNNER` may define non-Codex
 runners. For Codex it may customize TUI argv only; it cannot bypass tmux,

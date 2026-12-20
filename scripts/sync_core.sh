@@ -16,7 +16,7 @@ for skill in "${SKILLS[@]}"; do
   done
 done
 # Sync pure Lean sources from formal/b3elean into execution-cron-builder/scripts/b3elean
-# so installed skills and grokbot zips run standalone when the user provides Lean 4.
+# so installed skills run standalone when the user provides Lean 4.
 B3ELEAN_SRC="${ROOT_DIR}/formal/b3elean"
 B3ELEAN_DST="${ROOT_DIR}/execution-cron-builder/scripts/b3elean"
 B3ELEAN_FILES=(lean-toolchain lakefile.toml lake-manifest.json B3ELean.lean B3ELean/Core.lean B3ELean/Soundness.lean B3ELean/Main.lean)

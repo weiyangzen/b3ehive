@@ -24,7 +24,7 @@ or external analytics service in its default Codex plugin package.
 
 ## Third-Party Platforms
 
-Use of b3ehive with Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw,
+Use of b3ehive with Codex, Cursor, Grok Build, opencode, OpenClaw,
 Hermes, GitHub, or other tools is governed by the policies, settings, and data
 handling practices
 of those platforms. Users should review their agent platform's privacy and

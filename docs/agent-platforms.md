@@ -5,7 +5,7 @@
 For installation and a first call, read [Getting Started](getting-started.md).
 
 b3ehive skills use the portable `SKILL.md` directory contract. The same skill
-directories can be installed for Codex, Claude Code, Cursor, Grok Build,
+directories can be installed for Codex, Cursor, Grok Build,
 opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP without maintaining
 separate copies of the skill body.
 
@@ -14,7 +14,6 @@ separate copies of the skill body.
 | Target | User install root | Project install root | Invocation |
 |---|---|---|---|
 | Codex | `~/.codex/skills/<skill>/SKILL.md` | `.codex/skills/<skill>/SKILL.md` | Mention the skill by name, for example `Use execution-cron-builder ...` |
-| Claude Code | `~/.claude/skills/<skill>/SKILL.md` | `.claude/skills/<skill>/SKILL.md` | Invoke `/skill-name` or mention the skill by name |
 | Cursor | `~/.cursor/skills/<skill>/SKILL.md` | `.cursor/skills/<skill>/SKILL.md` | Mention the skill by name in a Cursor agent thread |
 | Grok Build | `~/.grok/skills/<skill>/SKILL.md` | `.grok/skills/<skill>/SKILL.md` | Mention the skill by name or invoke `/skill-name` |
 | opencode | `~/.config/opencode/skills/<skill>/SKILL.md` | `.opencode/skills/<skill>/SKILL.md` | Mention the skill by name or reference its skill path in a prompt |
@@ -27,7 +26,7 @@ separate copies of the skill body.
 opencode does not require a different skill body for this repository. It uses
 the same `SKILL.md` directory shape and recognizes frontmatter such as `name`
 and `description`. Its main difference is discovery location. It also reads
-Claude-style skill locations, but b3ehive installs to opencode's native paths so
+standard skill locations, but b3ehive installs to opencode's native paths so
 the target is explicit and inspectable.
 
 OpenClaw and Hermes are also in the AgentSkills/`SKILL.md` family. OpenClaw's
@@ -53,7 +52,7 @@ pass `--always-approve`; `grok -p`, `grok agent stdio`, and `grok agent serve`
 start in ask unless that flag or `_meta.yoloMode` is set.
 
 The repository root `SKILL.md` is the b3ehive skill index. Install the five skill
-directories for Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw,
+directories for Codex, Cursor, Grok Build, opencode, OpenClaw,
 Hermes, Antigravity, Pi, and OMP.
 
 Antigravity (`agy`) discovers global skills under `~/.gemini/config/skills/` and
@@ -70,41 +69,6 @@ disk guards live in each skill's `references/substrate-cron.md`.
 These runner details are reference material. A user does not need them for a
 first skill call.
 
-## Grokbot Skill Set
-
-`grokbot/` holds a grokbot-only build of the five skills. Each base skill
-becomes `grokbot-<skill>`, packed as `grokbot/grokbot-<skill>-skill.zip`.
-Grokbot installs a package with:
-
-```bash
-unzip grokbot-<skill>-skill.zip -d ~/.claude/skills/
-```
-
-`scripts/install_skills.sh --target grokbot` runs the same command for all
-five. `--target all` never includes the grokbot set.
-
-Claude Code also reads `~/.claude/skills`, so the skill body carries the gate:
-
-- Only grokbot loads a `grokbot-*` skill. Every other host, a `claude`
-  subagent started by grokbot included, stops and uses the base skill.
-- Every subagent call uses only `claude --dangerously-skip-permissions` as its
-  agent runtime. No other runner, no fallback, no `--permission-mode` flag.
-
-Grokbot runner:
-
-```bash
-claude -p --dangerously-skip-permissions \
-  --model "${CLAUDE_MODEL:-sonnet}" --effort "${CLAUDE_EFFORT:-max}" \
-  --add-dir "{workspace}" < "{prompt_file}" > "{output_file}"
-```
-
-The flag removes every permission check. The claim task root is the only
-fence, so `--add-dir` names the claim workspace only.
-
-`scripts/build_grokbot.py` generates the set from the base skills,
-`core/grokbot-gate.md`, and `core/grokbot-runtime.md`. Do not edit
-`grokbot/` by hand; edit the sources and run `bin/b3ehive sync`.
-`scripts/check_all.sh` fails when the set is stale.
 
 ## Runner Contract
 
@@ -141,7 +105,7 @@ repository does not prescribe a Codex model, provider, effort, service tier, or
 worker count; explicit target-repository/operator policy wins, otherwise the
 installed Codex defaults are used and the resolved route is recorded.
 
-Default Claude Code runner:
+Default runner:
 
 ```bash
 claude -p --model "${CLAUDE_MODEL:-sonnet}" --effort "${CLAUDE_EFFORT:-max}" \
@@ -217,11 +181,11 @@ Default OMP (`omp`) runner:
 
 Generated cron guards may expose these settings:
 
-| Shared setting | Codex / Claude / Cursor / Grok | opencode / OpenClaw / Hermes | Antigravity / Pi / OMP |
+| Shared setting | Codex / Cursor / Grok | opencode / OpenClaw / Hermes | Antigravity / Pi / OMP |
 |---|---|---|---|
-| `B3EHIVE_AGENT_PLATFORM=codex\|claude\|cursor\|grok\|opencode\|openclaw\|hermes\|antigravity\|pi\|omp` | `CODEX_MODEL`, `CLAUDE_MODEL`, `CURSOR_MODEL`, `GROK_MODEL` | `OPENCODE_MODEL`, `OPENCLAW_AGENT`, `HERMES_MODEL` | `AGY_MODEL`, `PI_MODEL`, `OMP_MODEL` |
-| `B3EHIVE_AGENT_RUNNER` | `CODEX_REASONING_EFFORT`, `CLAUDE_EFFORT`, `CURSOR_API_KEY`, `GROK_EFFORT` | `OPENCODE_VARIANT`, `OPENCLAW_THINKING`, `HERMES_TOOLSETS` | `PI_THINKING`, `OMP_THINKING` |
-| `B3EHIVE_AGENT_WORKSPACE` | `CODEX_SERVICE_TIER`, `CLAUDE_PERMISSION_MODE` | `OPENCODE_AGENT`, `OPENCLAW_PROFILE`, `HERMES_SKILLS` | `ANTIGRAVITY_SKILLS_HOME`, `PI_SKILLS_HOME`, `OMP_SKILLS_HOME` |
+| `B3EHIVE_AGENT_PLATFORM=codex\|cursor\|grok\|opencode\|openclaw\|hermes\|antigravity\|pi\|omp` | `CODEX_MODEL`, `CURSOR_MODEL`, `GROK_MODEL` | `OPENCODE_MODEL`, `OPENCLAW_AGENT`, `HERMES_MODEL` | `AGY_MODEL`, `PI_MODEL`, `OMP_MODEL` |
+| `B3EHIVE_AGENT_RUNNER` | `CODEX_REASONING_EFFORT`, `CURSOR_API_KEY`, `GROK_EFFORT` | `OPENCODE_VARIANT`, `OPENCLAW_THINKING`, `HERMES_TOOLSETS` | `PI_THINKING`, `OMP_THINKING` |
+| `B3EHIVE_AGENT_WORKSPACE` | `CODEX_SERVICE_TIER` | `OPENCODE_AGENT`, `OPENCLAW_PROFILE`, `HERMES_SKILLS` | `ANTIGRAVITY_SKILLS_HOME`, `PI_SKILLS_HOME`, `OMP_SKILLS_HOME` |
 
 When a user explicitly sets `B3EHIVE_AGENT_RUNNER`, generated cron code should
 use it as the authoritative command template for non-Codex platforms and print
@@ -233,7 +197,7 @@ bypass the required task-local tmux + interactive TUI + `/goal` transport.
 - Keep each skill as a directory containing `SKILL.md` plus optional
   `references/`, `scripts/`, `templates/`, and `agents/` files.
 - Keep YAML frontmatter with at least `name` and `description`; Codex,
-  Claude Code, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi,
+  Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi,
   and OMP can discover or reuse that shape.
 - Keep frontmatter portable. Avoid nested YAML that OpenClaw's conservative
   parser may skip; use package metadata or documented single-line metadata

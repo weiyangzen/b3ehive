@@ -29,7 +29,7 @@ professional advice. Consult qualified professionals where appropriate.
 
 ## Platform Terms
 
-Use of b3ehive through Codex, Claude Code, opencode, OpenClaw, Hermes, GitHub,
+Use of b3ehive through Codex, opencode, OpenClaw, Hermes, GitHub,
 or another agent platform is also governed by that platform's terms, privacy
 policy, and workspace rules.
 

@@ -32,7 +32,7 @@ release package generated from those root directories.
 Use the Codex plugin when the consumer is Codex and wants one package install
 that loads all five b3ehive skills.
 
-Use the portable skill installer when the consumer is Claude Code, opencode,
+Use the portable skill installer when the consumer is opencode,
 OpenClaw, Hermes, or a project-local `SKILL.md` layout:
 
 ```bash

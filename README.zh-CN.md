@@ -93,9 +93,8 @@ git clone https://github.com/weiyangzen/b3ehive.git && cd b3ehive
 scripts/install_skills.sh --target all --scope user --link
 ```
 
-`--link` 以软链接安装，`git pull` 即更新各平台（含 Codex、Claude Code、Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi、OMP）。不加则复制并写版本戳，`bin/b3ehive doctor` 可查漂移。安装路径见 [docs/agent-platforms.zh-CN.md](docs/agent-platforms.zh-CN.md)。
+`--link` 以软链接安装，`git pull` 即更新各平台（含 Codex、Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi、OMP）。不加则复制并写版本戳，`bin/b3ehive doctor` 可查漂移。安装路径见 [docs/agent-platforms.zh-CN.md](docs/agent-platforms.zh-CN.md)。
 
-grokbot 使用专用集合：`unzip grokbot/grokbot-<skill>-skill.zip -d ~/.claude/skills/`，或 `scripts/install_skills.sh --target grokbot`。只有 grokbot 加载这些 skill，其 subagent 只以 `claude --dangerously-skip-permissions` 运行。详见 [docs/agent-platforms.zh-CN.md](docs/agent-platforms.zh-CN.md#grokbot-专用-skill-集)。
 
 ## 从这里开始
 
@@ -185,7 +184,7 @@ scripts/verify_b3elean.sh stack <manifest>     # Lean 4.34 b3elean 认证（--ce
 | 模式 2（`rubric`） | 无 | 封闭式优化：冻结加权 `rubric.json`（支持正交轴笛卡尔积生成与 `excluded_cells`），按 **好/中/差（`good`/`mid`/`poor`）** 附证据评分、执行 `veto` 一票否决与 `N` 轮分数轨迹记录（`rubric_scores.tsv`） |
 | 模式 3（`blind-review`） | 无 | 延后独立盲审：在模式 1 跑完全部 `N` 轮并锁存每轮快照后，才去标识化开启独立非作者盲审，选出真正最优轮次并识别后期过优化 |
 | 机械化 CLI | 无 | `bin/b3ehive optimize <ngp-init\|ngp-plan\|ngp-update\|rubric-cartesian\|rubric-validate\|rubric-score\|blind-seal\|blind-unseal>` |
-| 平台兼容 | 7 个可移植目标 + `grokbot` | 新增 **Antigravity (`agy`)**、**Pi (`pi`)** 与 **OMP (`omp`)** 全链路支持（`install_skills.sh` 用户/项目根目录、`doctor` 漂移检查、`substrate-cron.md` / `config.yaml` 无头 runner 与原生 Antigravity 插件清单 `plugins/b3ehive/plugin.json`） |
+| 平台兼容 | 7 个可移植目标 | 新增 **Antigravity (`agy`)**、**Pi (`pi`)** 与 **OMP (`omp`)** 全链路支持（`install_skills.sh` 用户/项目根目录、`doctor` 漂移检查、`substrate-cron.md` / `config.yaml` 无头 runner 与原生 Antigravity 插件清单 `plugins/b3ehive/plugin.json`） |
 
 ### v3.1.0 —— 实证 LOC 反“纸面预算”门禁与强化版 Lean 4 证明
 
@@ -212,22 +211,9 @@ scripts/verify_b3elean.sh stack <manifest>     # Lean 4.34 b3elean 认证（--ce
 
 详见[多层蓝图、奥卡姆最小拆解与 Lean 4 校验](docs/multi-layer-and-anti-cartesian.zh-CN.md)与 [CHANGELOG.md](CHANGELOG.md)。
 
-## v2.3.1 新增
-
-| | v2.2.0 | v2.3.1 |
-|---|---|---|
-| grokbot | 与 Grok Build 共用安装 | 专用集合：五个 `grokbot-<skill>` 构建 |
-| 包 | skill 目录 | `grokbot/grokbot-<skill>-skill.zip`，`unzip ... -d ~/.claude/skills/` |
-| 谁可加载 | 任何发现该 skill 的宿主 | 仅 grokbot；其他宿主（含 `claude` 子代理）停止 |
-| subagent runtime | 按平台，`auto` 取首个 CLI | 只用 `claude --dangerously-skip-permissions`；不回退 |
-| 他平台文件 | 每份都带 | 去掉 Codex、Cursor 与 Codex TUI transport 文件 |
-| 构建 | 无 | `scripts/build_grokbot.py`，可复现，`--check` 入 `bin/b3ehive check` |
-| 安装与 doctor | 七个目标 | `--target grokbot`；`doctor` 检查 `grokbot-*` 副本 |
-
-该 flag 关闭全部权限检查，`--add-dir` 只指向 claim 的 workspace。完整列表见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 名与许可
 
 `b3` = Blueprint、Batch、Behavior；`hive` = 蜂群。
 
-MIT © Weiyang（[@weiyangzen](https://github.com/weiyangzen)）
+MITNC-1.0 (MIT + No Claude, `LicenseRef-MITNC-1.0`) © Weiyang（[@weiyangzen](https://github.com/weiyangzen)）

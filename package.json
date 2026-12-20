@@ -3,9 +3,9 @@
   "slug": "b3ehive",
   "displayName": "b3ehive - Five Swarm Skills",
   "version": "3.3.0",
-  "description": "Five portable agent swarm skills for Codex, Claude Code, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP: compete, execution, learn, optimization (measured, design, open, ngp-boost, rubric, blind-review), and looper, with multi-layer stacks, Occam anti-Cartesian factoring, and Lean 4 formal verification.",
+  "description": "Five portable agent swarm skills for Codex, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP: compete, execution, learn, optimization (measured, design, open, ngp-boost, rubric, blind-review), and looper, with multi-layer stacks, Occam anti-Cartesian factoring, and Lean 4 formal verification.",
   "author": "weiyangzen",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "homepage": "https://github.com/weiyangzen/b3ehive",
   "repository": {
     "type": "git",
@@ -17,7 +17,6 @@
   "keywords": [
     "openclaw",
     "codex",
-    "claude-code",
     "cursor",
     "grok",
     "grok-build",
@@ -76,7 +75,6 @@
     "learn-cron-builder/",
     "optimization-cron-builder/",
     "looper-cron-builder/",
-    "grokbot/",
     "docs/",
     "SKILL.md",
     "README.md",
@@ -119,16 +117,6 @@
     ],
     "installRoot": "~/.codex/skills"
   },
-  "claudeCode": {
-    "skills": [
-      "compete-cron-builder",
-      "execution-cron-builder",
-      "learn-cron-builder",
-      "optimization-cron-builder",
-      "looper-cron-builder"
-    ],
-    "installRoot": "~/.claude/skills"
-  },
   "cursor": {
     "skills": [
       "compete-cron-builder",
@@ -148,20 +136,6 @@
       "looper-cron-builder"
     ],
     "installRoot": "~/.grok/skills"
-  },
-  "grokbot": {
-    "skills": [
-      "grokbot-compete-cron-builder",
-      "grokbot-execution-cron-builder",
-      "grokbot-learn-cron-builder",
-      "grokbot-optimization-cron-builder",
-      "grokbot-looper-cron-builder"
-    ],
-    "package": "grokbot/<skill>-skill.zip",
-    "installCommand": "unzip grokbot/<skill>-skill.zip -d ~/.claude/skills/",
-    "installRoot": "~/.claude/skills",
-    "loadPolicy": "grokbot-only",
-    "subagentRuntime": "claude --dangerously-skip-permissions"
   },
   "opencode": {
     "skills": [
@@ -221,7 +195,6 @@
     "check": "scripts/check_all.sh",
     "lint": "python3 scripts/lint_skills.py",
     "sync": "bin/b3ehive sync",
-    "build:grokbot": "python3 scripts/build_grokbot.py",
     "verify:lean": "bin/b3ehive verify-lean self-check",
     "test": "python3 -m unittest discover -s tests"
   }
