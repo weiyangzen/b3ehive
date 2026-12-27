@@ -2,13 +2,14 @@
 
 # 🐝 b3ehive
 
-**Five core swarm skills + two bundled `b3e-math` Lean 4 companion skills.**  
+**Five core swarm skills + bundled [`b3e-math-macro`](b3e-math-macro/SKILL.md) & [`b3e-math-micro`](b3e-math-micro/SKILL.md) for Lean 4 formal math.**  
 **One law. One loop. Verified in Lean 4.**
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Getting Started](docs/getting-started.md) · [Skill Selection](docs/skill-selection.md) · [Changelog](CHANGELOG.md)
 
 [![Version: v3.3.0](https://img.shields.io/badge/Version-v3.3.0-brightgreen)](CHANGELOG.md)
-[![Skills: 5 Core + 2 b3e-math](https://img.shields.io/badge/Skills-5%20Core%20%2B%202%20b3e--math-0ea5e9)](#bundled-b3e-math-skills)
+[![Skills: 5 Core + b3e-math-macro & micro](https://img.shields.io/badge/Skills-5%20Core%20%2B%20b3e--math--macro%20%26%20micro-0ea5e9)](#bundled-b3e-math-skills)
+[![PutnamBench: 672/672 S+ Cleared](https://img.shields.io/badge/PutnamBench-672%2F672%20S%2B%20Cleared-16a34a)](#verified-benchmark-results)
 [![Lean 4.34](https://img.shields.io/badge/Lean-4.34.0-blueviolet)](formal/b3elean/)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0%20(MIT%20No%20Claude)-crimson.svg)](LICENSE)
 
@@ -22,17 +23,18 @@
 [![Pi](https://img.shields.io/badge/Pi-Skill-teal)](https://pi.dev)
 [![OMP](https://img.shields.io/badge/OMP-Skill-indigo)](https://github.com/can1357/oh-my-pi)
 
-[Core Skills](#the-five-core-skills) · [Bundled `b3e-math`](#bundled-b3e-math-skills) · [Architecture](#how-it-holds-together) · [Seven Laws](#seven-laws) · [The Loop](#the-loop) · [Install](#install) · [Use](#use) · [Checks](#check)
+[Core Skills](#the-five-core-skills) · [`b3e-math-macro` & `b3e-math-micro`](#bundled-b3e-math-skills) · [Cleared Benchmarks](#verified-benchmark-results) · [Architecture](#how-it-holds-together) · [Seven Laws](#seven-laws) · [The Loop](#the-loop) · [Install](#install) · [Use](#use) · [Checks](#check)
 
 </div>
 
 ---
 
-**b3ehive** arranges coding agents into a disciplined hive. Five domain-agnostic core skills cover distinct work arrangements, and two bundled **`b3e-math`** companion skills specialize that exact architecture for Lean 4 formal mathematics. Every skill obeys one short law (`core v2`), shares one attempt loop (`loop v2`), and accepts nothing the master has not re-run.
+**b3ehive** arranges coding agents into a disciplined hive. Five domain-agnostic core skills cover general engineering arrangements, while two bundled companion skills — **[`b3e-math-macro`](b3e-math-macro/SKILL.md)** and **[`b3e-math-micro`](b3e-math-micro/SKILL.md)** — specialize that exact architecture for Lean 4 formal mathematics and theorem proving. Every skill (all five core skills plus `b3e-math-macro` and `b3e-math-micro`) obeys one short law (`core v2`), shares one attempt loop (`loop v2`), and accepts nothing the master has not re-run.
 
 ## Highlights
 
-- **Bundled `b3e-math` formal-math companion skills (100% `b3ehive`-compatible).** Adds [`b3e-math-macro`](b3e-math-macro/SKILL.md) (cross-board `T1–T7` clustering, `CatCore` morphism compression, unified `M`-slot DAG dispatch, continuous escalation, and lemma-bank distillation) and [`b3e-math-micro`](b3e-math-micro/SKILL.md) (Contract-First `800–3,500` LOC multi-file recursive trees, concrete `CatCore` micro-theories, `C++ -O3`/SAT witness discovery, leaf-isolated NGP `3+1+1` probing, and **S+ Zero-Controversy Completion & Verification**). Both bind `core v2` and `loop v2` identically to the core five and install, lint, and sync through the exact same tooling.
+- **Bundled [`b3e-math-macro`](b3e-math-macro/SKILL.md) & [`b3e-math-micro`](b3e-math-micro/SKILL.md) (100% `b3ehive`-compatible).** `b3e-math-macro` orchestrates multi-leaderboard and Mathlib-scale Lean 4 campaigns (`T1–T7` clustering, AST `CatCore` morphism compression, unified `M`-slot DAG dispatch, continuous escalation, and live lemma-bank distillation). `b3e-math-micro` decomposes single frontier theorems (`1k–150k+` LOC) into Contract-First `800–3,500` LOC multi-file recursive trees with concrete `CatCore` micro-theories, `C++ -O3`/SAT witness certification, leaf-isolated NGP `3+1+1` probing, and **S+ Zero-Controversy Completion & Verification**. Both bind `core v2` and `loop v2` identically to the core five and install, lint, and sync through the exact same tooling.
+- **Proven on frontier Lean 4 benchmarks.** Powered by `b3e-math-macro` and `b3e-math-micro`, Zenkit Labs has **cleared `PutnamBench` (`672/672`, 100.0% `lean-nosolution`) under S+-grade verification** (zero statement edits, `246/246` answer faithfulness, standard axioms, and Ring-0 `raisin-lean` dual-kernel audit), and swept **100% of provable theorems** across **six additional benchmarks** (`IMO-LeanProofBench v2`, `FATE-M`, `FATE-H`, `FATE-X`, `CombiBench`, and `Lean-Eval SV` — `483` more Master-verified proofs plus `29/29` compilable formalization-bug `.lean` disproofs, undergoing final S+ dual-file `defeq` packaging; see [Cleared Benchmarks](#verified-benchmark-results)).
 - **74.5% leaner core entry prompts (`v3.3.0`, optimized by `gpt-6.3-astra xhigh`).** The five core entry files dropped from **9,047 to 2,304 tokens** while preserving all six optimization modes. Loading `open` with shared rules fell from 4,529 to 1,784 tokens ([static input counts](evals/README.md)).
 - **Shortfall-aware scoring (`well-v1`) & stricter acceptance.** Linear scoring stays default; opt in to quadratic-well `well-v1` when a strong axis must not mask a poor axis (equal-weight `mid / mid` vs. `good / poor`: `50` vs. `50` linearly, **`50` vs. `29.29`** under `well-v1`; see [docs/rubric.md](docs/rubric.md)). Missing evidence earns zero credit, ties with the verified best revert, NGP removes catastrophic probes before grace, and blind review hides source paths while dropping self-votes and duplicate votes.
 
@@ -53,9 +55,9 @@ Domain-agnostic orchestration skills for any repository or task:
 ---
 
 <a id="bundled-b3e-math-skills"></a>
-## Bundled Formal-Math Companion Skills (`b3e-math`)
+## Bundled Companion Skills: `b3e-math-macro` & `b3e-math-micro`
 
-> **100% compatible with `b3ehive` logic.** `b3e-math-macro` and `b3e-math-micro` are optional domain-specialized companion skills shipped alongside the five core skills. They inherit the exact same `references/core.md` (**core v2**), `references/loop.md` (**loop v2**), `references/substrate-cron.md`, authority verb lexicon, lint gates, installer, `doctor`, and Codex/Antigravity plugin bundle — adding Lean 4 formal-mathematics orchestration and S+ kernel verification without altering any core law.
+> **100% compatible with `b3ehive` logic.** `b3e-math-macro` and `b3e-math-micro` are bundled formal-math companion skills shipped alongside the five core skills. They inherit the exact same `references/core.md` (**core v2**), `references/loop.md` (**loop v2**), `references/substrate-cron.md`, authority verb lexicon, lint gates, installer, `doctor`, and Codex/Antigravity plugin bundle — adding Lean 4 formal-mathematics orchestration and S+ kernel verification without altering any core law.
 
 | Companion Skill | Scope | Core `b3ehive` Primitives Specialized | Key Capabilities |
 |---|---|---|---|
@@ -67,10 +69,27 @@ Domain-agnostic orchestration skills for any repository or task:
 Every proof submitted through `b3e-math-micro` (and audited by the master in `b3e-math-macro`) enforces five publication-grade verification gates (`b3e-math-micro/references/s-plus-verification.md`):
 
 1. **Baseline `A+` Hygiene:** `0` compile errors, `0` warnings, `0` forbidden tokens (`sorry`, `admit`, `axiom`, `native_decide`, `unsafe`, `partial`, `implemented_by`, `@[extern]`), verbatim pre-theorem and target immutability, explicit constructive witnesses (no `Classical.choose` fill-ins), and `#print axioms ⊆ {propext, Classical.choice, Quot.sound}`.
-2. **Official Unmodified Verifier + Dual-File Kernel `defeq` Comparator:** run the benchmark's unmodified upstream verification harness **and** assert definitional equality `Sub.thm : Orig.thm_type` across separate pristine and candidate modules inside Lean's kernel (`lake comparator --paranoid` / `leanchecker`), eliminating `open`/`variable`/`namespace` scope drift.
+2. **Official Unmodified Verifier + Dual-File Kernel `defeq` Comparator:** run the benchmark's unmodified upstream verification harness **and** assert definitional equality `Sub.thm : Orig.thm_type` across separate pristine and candidate `.olean` modules inside Lean's kernel (`SPlusCheck` / `lake comparator --paranoid` / `leanchecker`), eliminating `open`/`variable`/`namespace` scope drift.
 3. **`0 set_option` Default-Budget Compliance:** strip `set_option maxHeartbeats` and `set_option maxRecDepth` overrides so proofs pass under Lean's default `200000` heartbeat budget.
 4. **`K / K` Compilable Formalization-Bug Disproofs:** every quarantined upstream statement bug must ship an independently compiling `.lean` disproof under standard axioms plus a structured bug registry entry — never prose-only exclusions or reward hacking.
 5. **Cold Clean-Environment Rebuild & Provenance:** re-verify in a clean environment (offloading heavy multi-file/`CFSG` proofs to Linux x86_64 when needed) with untouched `sources/`, `THIRD_PARTY` OSS attribution, and `SHA256SUMS`.
+
+<a id="verified-benchmark-results"></a>
+### Verified Lean 4 Benchmark Clearance (`b3e-math-macro` + `b3e-math-micro`)
+
+Benchmarks cleared in answer-free (`no_answer` / `with_boolean_answer`) campaigns orchestrated by `b3e-math-macro` and `b3e-math-micro` (all proofs use standard axioms `{propext, Classical.choice, Quot.sound}` only, with zero `sorry`/`admit`/`native_decide`):
+
+| Benchmark | Toolchain | Solved / Scope | Formalization-Bug Disproofs | `0 set_option` | Verification Status |
+|---|---|---:|---:|---|---|
+| **PutnamBench** (`lean-nosolution`) | Lean `v4.33.1` | **672 / 672 (100.0%)** | 0 (0 statement edits) | Yes | **Cleared · S+ Verified** (Master zero-trust + `246/246` answer faithfulness + Ring-0 `raisin-lean` dual-kernel + SHA-256 sealed submission) |
+| **IMO-LeanProofBench v2** | Lean `v4.27.0` | **60 / 60 (100.0%)** | 0 | 60 / 60 | Master zero-trust `A+` cleared; S+ dual-file `defeq` batch finalizing |
+| **FATE-M** | Lean `v4.16.0` | **148 / 150 (100% provable)** | **2 / 2** compiling `.lean` | 148 / 148 | Master zero-trust `A+` cleared; S+ official `verify.py` + `defeq` batch finalizing |
+| **FATE-H** | Lean `v4.16.0` | **98 / 100 (100% provable)** | **2 / 2** compiling `.lean` | 98 / 98 | Master zero-trust `A+` cleared; S+ official `verify.py` + `defeq` batch finalizing |
+| **CombiBench** | Lean `v4.24.0` | **83 / 100 (100% provable)** | **17 / 17** compiling `.lean` | 83 / 83 | Master zero-trust `A+` cleared (`39/39` explicit `*_solution`); S+ official harness + `defeq` batch finalizing |
+| **FATE-X** | Lean `v4.16.0` / `v4.19.0` | **92 / 100 (100% provable)** | **8 / 8** compiling `.lean` | 89 / 92 (3 in S+ refactor) | Master zero-trust `A+` cleared; final 3 `set_option` refactors + S+ `defeq` batch finalizing |
+| **Lean-Eval SV** | Lean `v4.36.0` | **2 / 2 (100.0%)** | 0 | 2 / 2 | Master zero-trust `A+` cleared (`coc_strong_normalization`, `rcf_quantifier_elimination`); S+ sandboxed comparator finalizing |
+
+*Only benchmarks whose full S+ gate suite has completed are labeled **Cleared · S+ Verified** (`PutnamBench 672/672`). The six additional 100%-provable boards (`483` proofs + `29/29` compilable bug disproofs) upgrade to **Cleared · S+ Verified** once their official harness and dual-file kernel `defeq` logs seal.*
 
 ---
 

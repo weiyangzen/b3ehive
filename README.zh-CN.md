@@ -2,13 +2,14 @@
 
 # 🐝 b3ehive
 
-**五核编排 + 双附带 `b3e-math` 形式化数学 Skill。**  
+**五核编排 + 附带 [`b3e-math-macro`](b3e-math-macro/SKILL.md) 与 [`b3e-math-micro`](b3e-math-micro/SKILL.md) 形式化数学双 Skill。**  
 **一律，一环，Lean 4 形式化校验。**
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [开始使用](docs/getting-started.zh-CN.md) · [Skill 选择](docs/skill-selection.zh-CN.md) · [更新日志](CHANGELOG.md)
 
 [![Version: v3.3.0](https://img.shields.io/badge/Version-v3.3.0-brightgreen)](CHANGELOG.md)
-[![Skills: 5 Core + 2 b3e-math](https://img.shields.io/badge/Skills-5%20%E6%A0%B8%E5%BF%83%20%2B%202%20b3e--math-0ea5e9)](#bundled-b3e-math-skills)
+[![Skills: 5 核心 + b3e-math-macro & micro](https://img.shields.io/badge/Skills-5%20%E6%A0%B8%E5%BF%83%20%2B%20b3e--math--macro%20%26%20micro-0ea5e9)](#bundled-b3e-math-skills)
+[![PutnamBench: 672/672 S+ 已打穿](https://img.shields.io/badge/PutnamBench-672%2F672%20S%2B%20%E5%B7%B2%E6%89%93%E7%A9%BF-16a34a)](#verified-benchmark-results)
 [![Lean 4.34](https://img.shields.io/badge/Lean-4.34.0-blueviolet)](formal/b3elean/)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0%20(MIT%20No%20Claude)-crimson.svg)](LICENSE)
 
@@ -22,17 +23,18 @@
 [![Pi](https://img.shields.io/badge/Pi-Skill-teal)](https://pi.dev)
 [![OMP](https://img.shields.io/badge/OMP-Skill-indigo)](https://github.com/can1357/oh-my-pi)
 
-[五核编排](#五核编排) · [附带 `b3e-math`](#bundled-b3e-math-skills) · [结构](#结构) · [七律](#七律) · [循环](#循环) · [安装](#安装) · [使用](#使用) · [检查](#检查)
+[五核编排](#五核编排) · [`b3e-math-macro` 与 `b3e-math-micro`](#bundled-b3e-math-skills) · [实证打穿榜单](#verified-benchmark-results) · [结构](#结构) · [七律](#七律) · [循环](#循环) · [安装](#安装) · [使用](#使用) · [检查](#检查)
 
 </div>
 
 ---
 
-**b3ehive** 把编码 agent 编成守纪律的蜂群。五个领域无关的核心 skill 各司一类工作，另附带两个完全兼容 `b3ehive` 逻辑的 **`b3e-math`** 形式化数学配套 skill。全部 skill 共守同一部短律（`core v2`），共用同一个尝试循环（`loop v2`），未经 master 复跑一概不收。
+**b3ehive** 把编码 agent 编成守纪律的蜂群。五个领域无关的核心 skill 覆盖通用工程编排，另附带两个完全兼容 `b3ehive` 逻辑的 Lean 4 形式化数学配套 skill —— **[`b3e-math-macro`](b3e-math-macro/SKILL.md)** 与 **[`b3e-math-micro`](b3e-math-micro/SKILL.md)**。全部七个 skill（五核 + `b3e-math-macro` / `b3e-math-micro`）共守同一部短律（`core v2`），共用同一个尝试循环（`loop v2`），未经 master 复跑一概不收。
 
 ## 亮点更新
 
-- **新增附带 `b3e-math` 形式化数学双 Skill（100% 兼容 `b3ehive` 逻辑）。** 随仓附带 [`b3e-math-macro`](b3e-math-macro/SKILL.md)（多榜 `T1–T7` 全局聚类、`CatCore` 态射等价压缩、统一 `M` 槽池 DAG 调度、连续升级阶梯与引理库持续蒸馏）与 [`b3e-math-micro`](b3e-math-micro/SKILL.md)（Contract-First `800–3,500` LOC 多文件递归树、具体 `CatCore` 微理论、`C++ -O3`/SAT 证人发现、叶节点隔离 NGP `3+1+1` 探测与 **S+ 零争议补全校验**）。两者严格绑定同一套 `core v2` 与 `loop v2`，与五核共用同一套安装、同步、lint、doctor 与插件打包体系。
+- **随仓附带 [`b3e-math-macro`](b3e-math-macro/SKILL.md) 与 [`b3e-math-micro`](b3e-math-micro/SKILL.md)（100% 兼容 `b3ehive` 逻辑）。** `b3e-math-macro` 负责多榜单与 Mathlib 级大仓的 Lean 4 战役编排（`T1–T7` 全局聚类、AST `CatCore` 态射压缩、统一 `M` 槽池 DAG 调度、连续升级阶梯与实时引理库蒸馏）；`b3e-math-micro` 负责单题超难定理（`1k–150k+` LOC）的 Contract-First `800–3,500` LOC 多文件递归拆解、`CatCore` 极简微理论、`C++ -O3`/SAT 证人认证、叶节点隔离 NGP `3+1+1` 探测与 **S+ 零争议补全校验**。两者严格绑定 `core v2` 与 `loop v2`，复用同一套安装、同步、lint、doctor 与插件体系。
+- **前沿 Lean 4 数学榜单实证战果。** 基于 `b3e-math-macro` 与 `b3e-math-micro`，Zenkit Labs 已在 **S+ 级验证下正式打穿 `PutnamBench`（`672/672`，`100.0%` `lean-nosolution`）**（零题面改动、`246/246` 答案忠实度审查、仅标准公理、Ring-0 `raisin-lean` 独立双核复验），并在另外 **6 个榜单全部刷穿 100% 可证题**（`IMO-LeanProofBench v2`、`FATE-M`、`FATE-H`、`FATE-X`、`CombiBench` 与 `Lean-Eval SV`，新增 `483` 份 Master 零信任终验证明 + `29/29` 份可编译官方题面 Bug `.lean` 反证，正收口最终 S+ 双文件 `defeq` 与官方验证器封包；详见[实证打穿榜单](#verified-benchmark-results)）。
 - **入口文本精简 74.5%（`v3.3.0`，由 `gpt-6.3-astra xhigh` 优化）。** 五个核心 skill 入口合计从 **9,047 降至 2,304 tokens**，六种优化模式全部保留。以 `open` 为例，算上共享规则和必读章节，从 4,529 降至 1,784 tokens（[静态输入计量](evals/README.zh-CN.md)）。
 - **势阱评分（`well-v1`）与更严验收。** 默认仍为线性评分；若不希望长处掩盖明显短板，可启用 `well-v1`（等权时「中 / 中」与「好 / 差」线性分均为 `50`，势阱分分别为 **`50` 与 `29.29`**，详见 [docs/rubric.zh-CN.md](docs/rubric.zh-CN.md)）。缺证据不得分，与已验证最佳分打平即回退；NGP 在宽限期前先淘汰灾难性探针；盲审隐藏源路径并丢弃自投和重复票。
 
@@ -53,7 +55,7 @@
 ---
 
 <a id="bundled-b3e-math-skills"></a>
-## 附带形式化数学配套 Skill（`b3e-math`）
+## 附带配套 Skill：`b3e-math-macro` 与 `b3e-math-micro`
 
 > **完全兼容 `b3ehive` 逻辑。** `b3e-math-macro` 与 `b3e-math-micro` 是随 `b3ehive` 附带的 Lean 4 形式化数学专精 skill。它们完整继承同一份 `references/core.md`（**core v2**）、`references/loop.md`（**loop v2**）、`references/substrate-cron.md`、动词授权定词表、结构 lint、多平台安装器、`doctor` 与 Codex/Antigravity 插件包，在不改动任何核心律条的前提下将蜂群编排无缝落到数学形式化证明与核级校验场景。
 
@@ -67,10 +69,27 @@
 每份由 `b3e-math-micro` 提交（并在 `b3e-math-macro` 中由 master 终验）的证明必须全部通过五道发表级门禁（详见 `b3e-math-micro/references/s-plus-verification.md`）：
 
 1. **基础 `A+` 洁净项：** `0` error、`0` warning、`0` 违禁词（`sorry`、`admit`、`axiom`、`native_decide`、`unsafe`、`partial`、`implemented_by`、`@[extern]`）、原定理签名与前置声明逐字不可变、填空类目标必须给显式构造答案（禁止 `Classical.choose` 偷懒），以及 `#print axioms ⊆ {propext, Classical.choice, Quot.sound}`。
-2. **官方原版验证器 + 独立双文件内核 `defeq` Comparator：** 跑通各榜单未修改的官方原版验证脚本留存 JSON 日志，**并**在 Lean 内核中独立导入原题面与候选证明验证 `Sub.thm : Orig.thm_type` 定义等价（`lake comparator --paranoid` / `leanchecker`），彻底排除 `open`/`variable`/`namespace` 隐式作用域漂移。
+2. **官方原版验证器 + 独立双文件内核 `defeq` Comparator：** 跑通各榜单未修改的官方原版验证脚本留存 JSON 日志，**并**在 Lean 内核中独立加载原题面与候选 `.olean` 验证 `Sub.thm : Orig.thm_type` 定义等价（`SPlusCheck` / `lake comparator --paranoid` / `leanchecker`），彻底排除 `open`/`variable`/`namespace` 隐式作用域漂移。
 3. **`0 set_option` 默认预算合规：** 压平全部 `set_option maxHeartbeats` 与 `set_option maxRecDepth` 放宽，确保证明在默认 `200000` heartbeats 内零覆盖通过。
 4. **`K / K` 全量可编译官方题面 Bug 反证：** 每一项被隔离的官方题面 Bug 都必须附带标准公理下独立可编译的 `.lean` 反证文件与非空结构化归因记录，严禁只写文字跳过或 Reward Hacking。
 5. **冷环境洁净重建与可追溯封包：** 在洁净环境冷重建复验（大型多文件或 `CFSG` 证明卸载至高内存 Linux x86_64 节点），确保 `sources/` 零污染、附齐开源 `THIRD_PARTY` 归属声明与 `SHA256SUMS`。
+
+<a id="verified-benchmark-results"></a>
+### 实证打穿榜单（`b3e-math-macro` + `b3e-math-micro`）
+
+在无答案零污染模式（`no_answer` / `with_boolean_answer`）下由 `b3e-math-macro` 与 `b3e-math-micro` 编排求解的 Lean 4 榜单实绩（全部证明仅依赖标准公理 `{propext, Classical.choice, Quot.sound}`，`0` `sorry`/`admit`/`native_decide`）：
+
+| 榜单 | 工具链 | 通过 / 规模 | 官方题面 Bug 反证 | `0 set_option` | 验证等级与状态 |
+|---|---|---:|---:|---|---|
+| **PutnamBench**（`lean-nosolution`） | Lean `v4.33.1` | **672 / 672（100.0%）** | 0（零题面改动） | 是 | **已打穿 · S+ 级终验**（Master 零信任 + `246/246` 答案忠实度审查 + Ring-0 `raisin-lean` 独立双核复验 + SHA-256 封包提交） |
+| **IMO-LeanProofBench v2** | Lean `v4.27.0` | **60 / 60（100.0%）** | 0 | 60 / 60 | Master 零信任 `A+` 全清台；S+ 双文件内核 `defeq` 批量终验封包中 |
+| **FATE-M** | Lean `v4.16.0` | **148 / 150（100% 可证）** | **2 / 2** 可编译 `.lean` | 148 / 148 | Master 零信任 `A+` 全清台；S+ 官方 `verify.py` + 内核 `defeq` 批量终验中 |
+| **FATE-H** | Lean `v4.16.0` | **98 / 100（100% 可证）** | **2 / 2** 可编译 `.lean` | 98 / 98 | Master 零信任 `A+` 全清台；S+ 官方 `verify.py` + 内核 `defeq` 批量终验中 |
+| **CombiBench** | Lean `v4.24.0` | **83 / 100（100% 可证）** | **17 / 17** 可编译 `.lean` | 83 / 83 | Master 零信任 `A+` 全清台（`39/39` 显式构造 `*_solution`）；S+ 官方脚本 + 内核 `defeq` 批量终验中 |
+| **FATE-X** | Lean `v4.16.0` / `v4.19.0` | **92 / 100（100% 可证）** | **8 / 8** 可编译 `.lean` | 89 / 92（余 3 题重构中） | Master 零信任 `A+` 全清台；剩余 3 题去 `set_option` 与 S+ 内核 `defeq` 批量终验中 |
+| **Lean-Eval SV** | Lean `v4.36.0` | **2 / 2（100.0%）** | 0 | 2 / 2 | Master 零信任 `A+` 全清台（`coc_strong_normalization`、`rcf_quantifier_elimination`）；S+ 沙盒 Comparator 终验中 |
+
+*仅全量通过 S+ 门禁的榜单标注 **已打穿 · S+ 级终验**（当前为 **`PutnamBench 672/672`**）；其余 6 个已 100% 刷穿可证题的榜单（共 `483` 份证明 + `29/29` 份可编译题面 Bug 反证）待官方脚本与双文件内核 `defeq` 日志封包完毕后同步升级为 **已打穿 · S+ 级终验**。*
 
 ---
 

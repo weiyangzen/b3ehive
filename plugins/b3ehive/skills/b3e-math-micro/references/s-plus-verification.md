@@ -29,16 +29,20 @@ This protocol closes every reviewer attack surface between standard regex-checke
 Never rely solely on an internal custom verifier:
 
 1. **Official Native Verifier Run**: execute each benchmark's unmodified upstream verification script in its exact pinned `lean-toolchain` (for example, `FATE-Eval/src/verify.py`, `CombiBench/evaluation/verifier/one_stage_verify.py`, or `lean-eval`'s sandboxed `bubblewrap` + `lake comparator --paranoid`) and archive raw JSON receipts.
-2. **Independent Dual-File Kernel `defeq` Comparison**: regex checks cannot detect subtle scope drift caused by `open`, `open scoped`, `variable`, `namespace`, local `instance`, `notation`, or implicit universe binders. For every proof, compile a clean kernel check importing the untouched pristine problem file (`Orig`) and the candidate submission (`Sub`) under separate namespaces and assert definitional type equality inside Lean's kernel:
+2. **Independent Dual-File Kernel `defeq` Comparison**: regex checks cannot detect subtle scope drift caused by `open`, `open scoped`, `variable`, `namespace`, local `instance`, `notation`, or implicit universe binders. For every proof, compile pristine (`OrigMod`) and candidate (`SubMod`) into separate `.olean` modules and run an independent Lean 4 kernel environment checker (`SPlusCheck` / `lake comparator --paranoid` / `leanchecker`) that:
+   - imports `OrigMod` and `SubMod` separately (`Lean.importModules`);
+   - verifies every non-theorem declaration (`def`, `induct`, `ctor`, `rec`) preserves identical universe level parameters and `exact_expr` / `alpha_eqv` / `Meta.isDefEq` type & value equality (and confirms every fill-in `*_solution` abbrev is a real `defnInfo` with standard axioms only);
+   - verifies every target theorem is a real `thmInfo` matching `Orig` universe level parameters and `Meta.isDefEq` type, with `Lean.CollectAxioms.collect` strictly `⊆ {propext, Classical.choice, Quot.sound}`;
+   - emits a machine-readable JSON verdict (`ok: true`, `errors: []`).
    ```lean
-   -- Independent S+ kernel defeq check (comparator-friendly)
+   -- Minimal single-theorem kernel defeq witness
    import OrigProblem
    import CandidateSubmission
 
    example : @Orig.target_theorem_type := @Sub.target_theorem
    #print axioms Sub.target_theorem
    ```
-   Confirm `0` errors, `0` warnings, and standard axioms only. Where `lake comparator --paranoid` or `leanchecker` is available, run it directly over the compiled `.olean` environment.
+   Confirm `0` errors, `0` warnings, and standard axioms only. Where `lake comparator --paranoid`, `nanoda`, or `leanchecker` is available, run it directly over the compiled `.olean` environment.
 
 ### Gate S+2 — Zero `set_option` Heartbeat / RecDepth Override Policy
 
