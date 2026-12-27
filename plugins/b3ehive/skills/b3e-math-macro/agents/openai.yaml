@@ -1,0 +1,4 @@
+interface:
+  display_name: "b3e-math Macro"
+  short_description: "Orchestrate multi-board Lean 4 formal-math campaigns in b3ehive"
+  default_prompt: "Use $b3e-math-macro to organize multi-leaderboard or large-repo Lean 4 theorems into a CatCore-compressed DAG, schedule workers from one unified M-slot pool under a priority sequence, distill lemmas, and enforce master S+ verification."

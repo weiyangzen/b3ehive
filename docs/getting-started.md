@@ -6,9 +6,7 @@ This page gives a short path from installation to a first skill call.
 
 ## What b3ehive Does
 
-b3ehive is a set of five portable skills for agent work. Each skill uses a
-different work arrangement. The skills share a core law, an attempt loop, and
-evidence rules.
+b3ehive is a set of five core portable skills plus two bundled `b3e-math` Lean 4 formal-math companion skills. Every skill shares the same core law (`core v2`), attempt loop (`loop v2`), and evidence rules.
 
 A skill is an agent instruction set. It is not a new `b3ehive` subcommand.
 The current CLI provides `compete`, `optimize`, `validate`, `gantt`,
@@ -25,7 +23,7 @@ codex plugin add b3ehive@b3ehive
 
 Start a new Codex thread after installation.
 
-For portable skills, install the five skill directories:
+For portable skills, install all seven skill directories (five core + two bundled `b3e-math`):
 
 ```bash
 git clone https://github.com/weiyangzen/b3ehive.git
@@ -54,6 +52,8 @@ Start with [Skill Selection and Use](skill-selection.md). The short map is:
 | Understand, transform, or translate a source scope | `learn-cron-builder` |
 | Improve a measured result or a design | `optimization-cron-builder` |
 | Set external loop granularity or shared governance | `looper-cron-builder` |
+| Orchestrate a multi-board or large-repo Lean 4 campaign *(bundled)* | `b3e-math-macro` |
+| Decompose and S+-verify a single frontier Lean 4 theorem *(bundled)* | `b3e-math-micro` |
 
 ## Make a First Call
 

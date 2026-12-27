@@ -1,0 +1,4 @@
+interface:
+  display_name: "b3e-math Micro"
+  short_description: "Decompose ultra-hard Lean 4 theorems with multi-file trees and S+ verification"
+  default_prompt: "Use $b3e-math-micro to decompose this hard Lean 4 theorem into a Contract-First multi-file recursive tree (800-3500L per module), apply CatCore micro-theories and leaf-isolated escalation, and verify every proof through the S+ kernel defeq gate."

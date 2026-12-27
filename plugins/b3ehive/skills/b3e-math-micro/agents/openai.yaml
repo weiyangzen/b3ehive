@@ -1,0 +1,4 @@
+interface:
+  display_name: "b3e-math Micro"
+  short_description: "Decompose frontier Lean 4 theorems and enforce S+ verification"
+  default_prompt: "Use $b3e-math-micro to decompose this D3/D4 Lean 4 theorem into 800-3500L modules under a frozen Spec.lean contract, run leaf-isolated escalation with NGP 3+1+1, and pass the full S+ kernel defeq, 0 set_option, and K/K bug-disproof verification gate."

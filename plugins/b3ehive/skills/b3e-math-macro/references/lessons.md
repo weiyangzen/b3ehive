@@ -1,0 +1,9 @@
+# `b3e-math-macro` Lessons
+
+1. **Board-by-board scheduling wastes days**: frontier leaderboards contain compact `15–35 min` self-contained theorems whose lemmas unblock harder targets on other boards; always cluster globally across all $N$ boards before wave 1.
+2. **Per-model slot partitions starve throughput**: dedicating fixed slots to expensive frontier models idles fast sweep capacity or forces premature cold launches on untouched problems; use one unified slot pool `M` driven by an ordered `priority_sequence`.
+3. **Never cold-start frontier models on untouched problems**: a lightweight scout or workhorse pass resolves easy gems cheaply and hands frontier models a verified `0-error`, `1–2` leaf `SKELETON_OK` contract instead of burning context on boilerplate.
+4. **Check KV-cache continuity before multi-tier handoffs**: progressive `Med → High → XHigh` saves spend when contexts are short or isolated; when cross-tier handoffs repeatedly break prompt KV-cache reuse on persistent workers and budget permits, pin a single high-effort tier (`Option B`) and document the choice with `DECIDE`.
+5. **Reject `Blocked_MissingMathlib` false negatives**: empirically solved theorems without a general Mathlib library are solved via minimal concrete `CatCore` micro-theories and multi-file trees (`b3e-math-micro`), not skipped.
+6. **AST-based `CatCore` compression beats prose titles**: clustering by Lean AST objects and ordering foundational lemmas before conjectures yields `3x+` structural compression and measurable same-family lemma reuse.
+7. **S+ verification catches silent drift**: custom regex verifiers can miss `open`/`variable`/`namespace` drift, leftover `set_option maxHeartbeats` overrides, or missing `.lean` bug disproofs; run official verifiers plus dual-file kernel `defeq` comparison before master acceptance.

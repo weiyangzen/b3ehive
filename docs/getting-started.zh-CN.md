@@ -6,8 +6,7 @@
 
 ## b3ehive 做什么
 
-b3ehive 是一组用于 agent 工作的五个 portable skill。每个 skill 使用一种
-工作编排。五个 skill 共用 core law、attempt loop 和 evidence 规则。
+b3ehive 包含五个通用核心 portable skill，以及两个附带且完全兼容 `b3ehive` 逻辑的 `b3e-math` Lean 4 形式化数学配套 skill。所有 skill 共用同一套 `core v2` 律条、`loop v2` 尝试循环和 evidence 规则。
 
 skill 是给 agent 的 instruction set。它不是新的 `b3ehive` 子命令。
 当前 CLI 提供 `compete`、`optimize`、`validate`、`gantt`、`verify-lean`、`doctor`、`sync`、`lint` 和 `check`。
@@ -23,7 +22,7 @@ codex plugin add b3ehive@b3ehive
 
 安装后新开 Codex thread。
 
-如果使用 portable skill，安装五个 skill 目录：
+如果使用 portable skill，安装全部七个 skill 目录（5 核心 + 2 附带 `b3e-math`）：
 
 ```bash
 git clone https://github.com/weiyangzen/b3ehive.git
@@ -51,6 +50,8 @@ bin/b3ehive doctor --repo .
 | 理解、转换或翻译 source scope | `learn-cron-builder` |
 | 改进可测量结果或设计 | `optimization-cron-builder` |
 | 定义外挂 loop 粒度或共享治理 | `looper-cron-builder` |
+| 编排多榜或大仓 Lean 4 形式化数学战役 *（附带）* | `b3e-math-macro` |
+| 递归拆解并对单题前沿 Lean 4 定理执行 S+ 级补全校验 *（附带）* | `b3e-math-micro` |
 
 ## 第一次调用
 

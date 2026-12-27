@@ -13,6 +13,8 @@ flowchart TD
     B -->|理解或转换 source scope| E[learn]
     B -->|串行测量改进或设计| F[optimization]
     B -->|外挂粒度或共享治理| G[looper]
+    B -->|多榜或大仓 Lean 4 形式化数学战役| H[b3e-math-macro]
+    B -->|单题超难 Lean 4 定理 + S+ 校验| I[b3e-math-micro]
 ```
 
 这张图只用于快速选择。每个 skill 的输入、输出和验收规则见下文。
@@ -287,6 +289,24 @@ signals。暂停的 loop 必须有新 budget 和新 strategy 才能恢复。
 不要用 loop 隐藏不清楚的目标。不要重复运行同一个失败 strategy，直到预算
 耗尽。
 
+## `b3e-math-macro` *（附带配套 Skill）*
+
+`b3e-math-macro` 是随 `b3ehive` 附带、100% 兼容 `core v2` 与 `loop v2` 的 Lean 4 形式化数学战役编排 skill，用于从单一统一 `M` 槽池调度 $N$ 个榜单或大型定理库：
+
+- Phase 0：冻结只读 `sources/`、执行无答案零污染模式、逐个预热工具链并建立 `<50ms` 本地声明索引。
+- Phase 1：按 `T1–T7` 数学方向、`CatCore` 态射等价族、引理基础度与 `D0–D4` 实证可解度全局聚类（严禁把实证可解题误判为缺失 Mathlib 而跳过）。
+- Phase 2：在全局统一并发上限 `M` 下按可配优先级序列（`cost-first`、`harvest-first`、`sota-rank1`）派发，保持跨榜防饥饿下限与严格按生命周期升级。
+- Phase 3：持续蒸馏 `lemma_bank/` 引理库、以 `K / K` 全量可编译 `.lean` 反证隔离题面 Bug，并由 master 完成 S+ 级终验导出。
+
+## `b3e-math-micro` *（附带配套 Skill）*
+
+`b3e-math-micro` 是随 `b3ehive` 附带、100% 兼容 `core v2` 与 `loop v2` 的单题超难 Lean 4 定理递归拆解与 S+ 校验 skill（覆盖 `1,000–150,000+` LOC 前沿定理）：
+
+- Contract-First 多文件递归树（`Submission.lean ≤ 200L`、先编通 0-error 的 `Spec.lean`、`800–3,500L` 叶模块冻结 `.olean` 并对卡壳模块自动递归再分）。
+- `CatCore` 极简具体微理论，以及 `C++ -O3`/SAT 证人发现 → 纯内核 `decide`/`rfl` 认证（严禁 `native_decide`）。
+- 叶节点隔离升级（`SKELETON_OK` / `LOW_ERR_0_SORRY` 洁净交接）与针对卡壳叶节点的 NGP `3+1+1` 探测。
+- 强制 **S+ 零争议补全校验**：基础 `A+` 洁净项、官方原版验证器 + 独立双文件 Lean 内核 `defeq` Comparator、`0 set_option` 默认预算合规、`K / K` 全量可编译题面 Bug 反证与冷环境洁净重建。
+
 ## 组合 skill
 
 使用与任务匹配的最小组合：
@@ -296,6 +316,7 @@ learn → execution
 compete → execution
 optimization → execution
 looper → 为 compete、execution 或 optimization run 增加外挂粒度或治理
+b3e-math-macro → b3e-math-micro（多榜战役 DAG 将 D3/D4 前沿定理分派给单题递归求解与 S+ 校验）
 ```
 
 组合是 workflow 选择，不要求每次都加载五个 skill。

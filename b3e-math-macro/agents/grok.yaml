@@ -1,0 +1,4 @@
+interface:
+  display_name: "b3e-math Macro"
+  short_description: "Orchestrate multi-board Lean 4 campaigns with Grok Build workers"
+  default_prompt: "Use $b3e-math-macro to build a cross-board Lean 4 campaign DAG with unified M-slot scheduling, continuous escalation, lemma-bank distillation, and master S+ verification on Grok Build."

@@ -8,7 +8,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SKILLS = ["compete-cron-builder", "execution-cron-builder", "learn-cron-builder",
-          "optimization-cron-builder", "looper-cron-builder"]
+          "optimization-cron-builder", "looper-cron-builder",
+          "b3e-math-macro", "b3e-math-micro"]
 
 
 def lint(root):
@@ -57,6 +58,13 @@ class LintTests(unittest.TestCase):
     def test_cross_skill_path(self):
         self.append("See `../looper-cron-builder/loop.md`.")
         self.assertNotEqual(lint(self.tmp).returncode, 0)
+
+    def test_bundled_math_references_are_cited(self):
+        for skill in ("b3e-math-macro", "b3e-math-micro"):
+            folder = ROOT / skill
+            entry = (folder / "SKILL.md").read_text(encoding="utf-8")
+            for manual in sorted((folder / "references").glob("*.md")):
+                self.assertIn(f"`references/{manual.name}`", entry, f"{skill} missing citation to {manual.name}")
 
 
 if __name__ == "__main__":

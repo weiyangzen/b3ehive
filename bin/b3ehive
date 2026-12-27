@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")/.." && pwd)"
 VERSION="$(cat "${ROOT_DIR}/VERSION")"
-SKILLS=(compete-cron-builder execution-cron-builder learn-cron-builder optimization-cron-builder looper-cron-builder)
+SKILLS=(compete-cron-builder execution-cron-builder learn-cron-builder optimization-cron-builder looper-cron-builder b3e-math-macro b3e-math-micro)
 
 usage() {
   cat <<USAGE
@@ -27,7 +27,7 @@ b3ehive ${VERSION}
   b3ehive doctor [--repo PATH]...
       Compare installed skills with this checkout; flag stale controllers.
   b3ehive sync     Sync core, loop, and the Codex plugin package.
-  b3ehive lint     Structure and lexicon lint for the five skills.
+  b3ehive lint     Structure and lexicon lint for all core and bundled skills.
   b3ehive check    Every repository check.
 USAGE
 }

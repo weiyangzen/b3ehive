@@ -10,7 +10,7 @@ done
 
 scripts/sync_core.sh --check
 scripts/sync_loop.sh --check
-for skill in compete-cron-builder execution-cron-builder learn-cron-builder optimization-cron-builder looper-cron-builder; do
+for skill in compete-cron-builder execution-cron-builder learn-cron-builder optimization-cron-builder looper-cron-builder b3e-math-macro b3e-math-micro; do
   diff -rq -x __pycache__ "$skill" "plugins/b3ehive/skills/$skill" >/dev/null || {
     echo "ERROR: plugin copy of ${skill} is stale; run scripts/sync_codex_plugin.sh" >&2; exit 1; }
 done

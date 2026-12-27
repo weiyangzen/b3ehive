@@ -1,10 +1,10 @@
 #!/bin/bash
-# Sync shared units, then copy the five skills into the Codex plugin package.
+# Sync shared units, then copy all core and bundled skills into the plugin package.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLUGIN_SKILLS_DIR="${ROOT_DIR}/plugins/b3ehive/skills"
-SKILLS=(compete-cron-builder execution-cron-builder learn-cron-builder optimization-cron-builder looper-cron-builder)
+SKILLS=(compete-cron-builder execution-cron-builder learn-cron-builder optimization-cron-builder looper-cron-builder b3e-math-macro b3e-math-micro)
 
 "${ROOT_DIR}/scripts/sync_core.sh" >/dev/null
 "${ROOT_DIR}/scripts/sync_loop.sh" >/dev/null

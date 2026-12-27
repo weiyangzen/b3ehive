@@ -1,7 +1,7 @@
 {
   "name": "b3ehive",
-  "version": "3.3.0+codex.20261211230500",
-  "description": "Five compact Codex swarm skills with six optimization modes, linear and quadratic-well rubrics, multi-layer blueprint stacks, Occam factoring, and Lean 4 formal verification.",
+  "version": "3.3.0+codex.20261227225000",
+  "description": "Five compact core swarm skills plus two bundled b3e-math Lean 4 formal-math companion skills bound by core v2, loop v2, multi-layer stacks, Occam factoring, and S+ formal verification.",
   "author": {
     "name": "Weiyang",
     "url": "https://github.com/weiyangzen"
@@ -19,13 +19,15 @@
     "execution",
     "learning",
     "optimization",
-    "looper"
+    "looper",
+    "lean4",
+    "b3e-math"
   ],
   "skills": "./skills/",
   "interface": {
     "displayName": "b3ehive",
-    "shortDescription": "Five swarm skills bound by one core and one loop.",
-    "longDescription": "b3ehive packages five Codex skills: compete-cron-builder for oracle-first proposal competitions, execution-cron-builder for blueprint DAG execution with master-only acceptance, learn-cron-builder for understanding, transformation, translation, and canon building, optimization-cron-builder for measured, design, open self-grill, NGP-Boost non-greedy probing, weighted rubric, and post-hoc blind-review optimization, and looper-cron-builder for the shared attempt loop and budget governance.",
+    "shortDescription": "Five core swarm skills + two bundled b3e-math Lean 4 skills under one core and one loop.",
+    "longDescription": "b3ehive packages five core skills (compete-cron-builder, execution-cron-builder, learn-cron-builder, optimization-cron-builder, looper-cron-builder) plus two bundled b3ehive-compatible Lean 4 formal-math companion skills: b3e-math-macro for cross-board DAG orchestration, CatCore compression, unified M-slot dispatch, and lemma distillation, and b3e-math-micro for multi-file recursive theorem decomposition and S+ zero-controversy kernel defeq verification.",
     "developerName": "Weiyang",
     "category": "Productivity",
     "capabilities": [
@@ -39,7 +41,8 @@
     "defaultPrompt": [
       "Use b3ehive to execute this blueprint.",
       "Use b3ehive compete to pick a root cause with an oracle.",
-      "Use b3ehive optimization in measured mode."
+      "Use b3e-math-macro to orchestrate this Lean 4 formal-math campaign.",
+      "Use b3e-math-micro to decompose and S+-verify this frontier Lean 4 theorem."
     ],
     "brandColor": "#10A37F"
   }

@@ -9,6 +9,8 @@ SKILLS=(
   learn-cron-builder
   optimization-cron-builder
   looper-cron-builder
+  b3e-math-macro
+  b3e-math-micro
 )
 
 errors=0

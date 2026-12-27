@@ -1,5 +1,36 @@
 # Changelog
 
+## Bundled Companion Skills (`b3e-math`) — 2026-12-27
+
+- Added two bundled Lean 4 formal-math companion skills 100% compatible with
+  `b3ehive` `core v2` and `loop v2`:
+  - **`b3e-math-macro`**: cross-board `T1–T7` direction clustering, AST-based
+    `CatCore` morphism-equivalence compression, lemma foundation-degree
+    ordering, empirical `D0–D4` tractability grading with Anti-False-Negative
+    gate, single unified `M`-slot scheduling with configurable priority
+    sequences (`cost-first`, `harvest-first`, `sota-rank1`), continuous
+    escalation (plus KV-cache-preserving single-tier option), live `lemma_bank/`
+    canon distillation, and master S+ audit export.
+  - **`b3e-math-micro`**: Contract-First multi-file recursive trees
+    (`Submission.lean ≤ 200L`, frozen `Spec.lean`, `800–3,500L` leaf modules
+    with `.olean` freeze and recursive subdivision), `CatCore` concrete
+    micro-theories, `C++ -O3`/SAT witness discovery to pure kernel
+    `decide`/`rfl`, leaf-isolated escalation (`SKELETON_OK` /
+    `LOW_ERR_0_SORRY`) with NGP `3+1+1` probing, and the full **S+
+    Zero-Controversy Completion & Verification Protocol** (official unmodified
+    verifier + dual-file Lean kernel `defeq` comparator, `0 set_option` default
+    heartbeat/recDepth compliance, `K / K` compilable formalization-bug
+    disproofs, cold clean-environment rebuild, and `SHA256SUMS` provenance).
+- Wired `b3e-math-macro` and `b3e-math-micro` into `scripts/sync_core.sh`,
+  `scripts/sync_loop.sh`, `scripts/sync_codex_plugin.sh`,
+  `scripts/lint_skills.py`, `scripts/install_skills.sh`,
+  `scripts/validate_agent_platforms.sh`, `scripts/check_all.sh`, `bin/b3ehive`,
+  `package.json`, `plugins/b3ehive/`, and unit tests (`tests/test_lint.py`,
+  `tests/test_platforms.py`).
+- Refreshed `README.md`, `README.zh-CN.md`, and paired documentation to present
+  the five core orchestration skills alongside the two bundled `b3e-math`
+  companion skills cleanly.
+
 ## 3.3.0 — 2026-12-11
 
 - Reduced five entry files from 9,047 to 2,304 `o200k_base` tokens. Shared core

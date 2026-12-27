@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Structure and lexicon lint for the five b3ehive skills.
+"""Structure and lexicon lint for the five core and two bundled b3e-math skills.
 
 Checks behavior-relevant structure, not vocabulary presence:
 - frontmatter parses, name matches the directory, description fits
@@ -17,7 +17,8 @@ import sys
 
 ROOT = pathlib.Path(os.environ.get("B3EHIVE_ROOT") or pathlib.Path(__file__).resolve().parents[1])
 SKILLS = ["compete-cron-builder", "execution-cron-builder", "learn-cron-builder",
-          "optimization-cron-builder", "looper-cron-builder"]
+          "optimization-cron-builder", "looper-cron-builder",
+          "b3e-math-macro", "b3e-math-micro"]
 MAX_LINES = 300
 MAX_TOKENS = 3500          # chars / 4; keep each skill compact after compaction
 MAX_DESCRIPTION = 400

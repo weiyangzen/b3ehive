@@ -9,6 +9,8 @@ SKILLS=(
   learn-cron-builder
   optimization-cron-builder
   looper-cron-builder
+  b3e-math-macro
+  b3e-math-micro
 )
 
 DEPRECATED_SKILLS=(
@@ -22,7 +24,7 @@ usage() {
   cat <<'USAGE'
 Usage: scripts/install_skills.sh [--target codex|cursor|grok|opencode|openclaw|hermes|antigravity|agy|pi|omp|both|all] [--scope user|project] [--project-dir PATH] [--link] [--dry-run]
 
-Installs b3ehive's five portable SKILL.md directories for Codex, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, OMP, or all supported targets.
+Installs b3ehive's five core portable SKILL.md directories plus two bundled b3e-math companion skills (b3e-math-macro, b3e-math-micro) for Codex, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, OMP, or all supported targets.
 
 
 --link symlinks each skill to this checkout so updates arrive with `git pull`.

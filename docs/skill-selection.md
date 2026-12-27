@@ -14,6 +14,8 @@ flowchart TD
     B -->|Understand or transform a source scope| E[learn]
     B -->|Serial measured improvement or design| F[optimization]
     B -->|External granularity or shared governance| G[looper]
+    B -->|Multi-board / large-repo Lean 4 campaign| H[b3e-math-macro]
+    B -->|Single frontier Lean 4 theorem + S+ audit| I[b3e-math-micro]
 ```
 
 The diagram is a quick choice aid. Read the sections below for the input,
@@ -295,6 +297,24 @@ changed strategy.
 Do not use a loop to hide an unclear goal. Do not run the same failed strategy
 until the budget is gone.
 
+## `b3e-math-macro` *(Bundled Companion)*
+
+`b3e-math-macro` is a bundled Lean 4 formal-math companion skill 100% compatible with `b3ehive` `core v2` and `loop v2`. Use it to orchestrate $N$ leaderboards or a large Lean 4 repository from one unified `M`-slot pool:
+
+- Phase 0: freeze upstream `sources/`, enforce answer-free zero-contamination mode, warm toolchains sequentially, and build a local `<50ms` symbol index.
+- Phase 1: cluster all open theorems globally across `T1–T7` directions, `CatCore` morphism-equivalence families, lemma foundation degree, and `D0–D4` empirical tractability (never rejecting empirically solvable theorems as missing Mathlib).
+- Phase 2: dispatch from one global slot cap `M` under a configurable priority sequence (`cost-first`, `harvest-first`, `sota-rank1`) with anti-starvation board floors and strict lifecycle escalation.
+- Phase 3: distill verified lemmas into `lemma_bank/` canon, quarantine formalization bugs with `K / K` compilable `.lean` disproofs, and export after master S+ verification.
+
+## `b3e-math-micro` *(Bundled Companion)*
+
+`b3e-math-micro` is a bundled Lean 4 companion skill 100% compatible with `b3ehive` `core v2` and `loop v2`. Use it for individual `D3`/`D4` frontier theorems (`1,000–150,000+` LOC):
+
+- Contract-First multi-file recursive trees (`Submission.lean ≤ 200L`, frozen `Spec.lean`, `800–3,500L` leaf modules with `.olean` freeze and automatic subdivision).
+- `CatCore` minimal concrete micro-theories and `C++ -O3`/SAT witness discovery certified via pure kernel `decide`/`rfl` (never `native_decide`).
+- Leaf-isolated escalation (`SKELETON_OK` / `LOW_ERR_0_SORRY`) and NGP `3+1+1` probing on stalled atomic leaves.
+- Mandatory **S+ Zero-Controversy Completion & Verification**: baseline `A+` hygiene, official unmodified board verifier + independent dual-file Lean kernel `defeq` comparator, `0 set_option` default-budget compliance, `K / K` compilable formalization-bug disproofs, and cold clean-environment rebuilds.
+
 ## Combining Skills
 
 Use the smallest combination that matches the work:
@@ -304,6 +324,7 @@ learn → execution
 compete → execution
 optimization → execution
 looper → add external granularity or governance to a compete, execution, or optimization run
+b3e-math-macro → b3e-math-micro (campaign DAG dispatches D3/D4 frontier theorems to recursive micro-prover + S+ audit)
 ```
 
 The combination is a workflow choice. It is not a requirement to load all five

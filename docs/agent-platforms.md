@@ -36,13 +36,15 @@ or simple JSON-valued `metadata` when needed. Hermes supports user skills under
 `~/.hermes/skills/`, tap/repository skills under `skills/<skill>/SKILL.md`, and
 Hermes-specific metadata under `metadata.hermes.*` when a skill needs it.
 
-The five portable skill directories are:
+The five core portable skill directories plus two bundled `b3e-math` companion skills are:
 
 - `compete-cron-builder`
 - `execution-cron-builder`
 - `learn-cron-builder`
 - `optimization-cron-builder`
 - `looper-cron-builder`
+- `b3e-math-macro` *(bundled Lean 4 formal-math companion)*
+- `b3e-math-micro` *(bundled Lean 4 formal-math companion)*
 
 Cursor and Grok Build consume the same `name` / `description` frontmatter.
 Grok Build also reads Cursor skill directories when
@@ -51,8 +53,8 @@ Grok Build also reads Cursor skill directories when
 pass `--always-approve`; `grok -p`, `grok agent stdio`, and `grok agent serve`
 start in ask unless that flag or `_meta.yoloMode` is set.
 
-The repository root `SKILL.md` is the b3ehive skill index. Install the five skill
-directories for Codex, Cursor, Grok Build, opencode, OpenClaw,
+The repository root `SKILL.md` is the b3ehive skill index. Install all seven skill
+directories (five core + two bundled `b3e-math`) for Codex, Cursor, Grok Build, opencode, OpenClaw,
 Hermes, Antigravity, Pi, and OMP.
 
 Antigravity (`agy`) discovers global skills under `~/.gemini/config/skills/` and

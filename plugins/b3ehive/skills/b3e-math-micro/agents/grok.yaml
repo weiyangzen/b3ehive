@@ -1,0 +1,4 @@
+interface:
+  display_name: "b3e-math Micro"
+  short_description: "Decompose and S+-verify frontier Lean 4 theorems on Grok Build"
+  default_prompt: "Use $b3e-math-micro to build a multi-file Lean 4 recursive proof tree with CatCore micro-theories, C++/SAT witness certification, and full S+ zero-controversy verification on Grok Build."

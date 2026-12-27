@@ -1,0 +1,4 @@
+interface:
+  display_name: "b3e-math Macro"
+  short_description: "Orchestrate multi-board Lean 4 formal-math campaigns with b3ehive laws"
+  default_prompt: "Use $b3e-math-macro to cluster unsolved Lean 4 theorems by direction, CatCore equivalence, and tractability, dispatch from one unified M-slot pool with continuous escalation, distill lemmas, and enforce master S+ verification."

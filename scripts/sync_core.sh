@@ -3,7 +3,7 @@
 # --check reports drift without writing.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SKILLS=(compete-cron-builder execution-cron-builder learn-cron-builder optimization-cron-builder looper-cron-builder)
+SKILLS=(compete-cron-builder execution-cron-builder learn-cron-builder optimization-cron-builder looper-cron-builder b3e-math-macro b3e-math-micro)
 FILES=(core.md substrate-cron.md)
 check=0; [[ "${1:-}" == "--check" ]] && check=1
 drift=0

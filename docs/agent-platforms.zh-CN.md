@@ -24,13 +24,15 @@ opencode 不需要单独的 skill body。它使用同样的 `SKILL.md` 目录形
 
 OpenClaw 和 Hermes 也属于 AgentSkills / `SKILL.md` 家族。OpenClaw 当前 parser 更保守：frontmatter 保持简单，使用单行 `name` 和 `description`，更复杂的平台数据放到 package/config 文件或简单 JSON-valued `metadata` 中。Hermes 支持 user skills、repository skills，以及需要时的 `metadata.hermes.*`。
 
-五个可移植 skill 目录是：
+五个核心可移植 skill 目录及两个附带 `b3e-math` 配套 skill 目录是：
 
 - `compete-cron-builder`
 - `execution-cron-builder`
 - `learn-cron-builder`
 - `optimization-cron-builder`
 - `looper-cron-builder`
+- `b3e-math-macro` *（附带 Lean 4 形式化数学配套）*
+- `b3e-math-micro` *（附带 Lean 4 形式化数学配套）*
 
 Cursor 和 Grok Build 复用同一套 `name` / `description` frontmatter。Grok Build
 在 `GROK_CURSOR_SKILLS_ENABLED` 开启时也会读取 Cursor skill 目录，但 b3ehive
@@ -39,8 +41,8 @@ Cursor 和 Grok Build 复用同一套 `name` / `description` frontmatter。Grok 
 是 ask，除非设置该 flag 或 `_meta.yoloMode`。
 
 仓库根目录的 `SKILL.md` 是 b3ehive skill index。实际安装到 Codex、
-Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi 和 OMP 的是这五个
-skill 目录。
+Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi 和 OMP 的是这七个
+skill 目录（5 核心 + 2 附带 `b3e-math`）。
 
 Antigravity (`agy`) 从 `~/.gemini/config/skills/`（全局）与 `.agents/skills/`（项目）
 发现 skill，也支持通过 `plugins/b3ehive/plugin.json` 直接加载 `plugins/b3ehive/`

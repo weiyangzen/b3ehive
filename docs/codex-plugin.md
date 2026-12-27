@@ -13,13 +13,15 @@ install and load them as one named package.
 
 ## What The Plugin Includes
 
-The plugin exposes five Codex skills:
+The plugin exposes five core Codex skills plus two bundled `b3e-math` Lean 4 companion skills:
 
 - `compete-cron-builder`
 - `execution-cron-builder`
 - `learn-cron-builder`
 - `optimization-cron-builder`
 - `looper-cron-builder`
+- `b3e-math-macro` *(bundled formal-math companion)*
+- `b3e-math-micro` *(bundled formal-math companion)*
 
 Each skill keeps its own `SKILL.md`, `agents/`, `references/`, and optional
 `scripts/` files under `plugins/b3ehive/skills/<skill>/`.
@@ -87,6 +89,8 @@ plugins/b3ehive/
     learn-cron-builder/
     optimization-cron-builder/
     looper-cron-builder/
+    b3e-math-macro/
+    b3e-math-micro/
 ```
 
 `.agents/plugins/marketplace.json` is the repository marketplace catalog. It

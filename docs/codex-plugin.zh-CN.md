@@ -10,13 +10,15 @@ b3ehive 作为 Codex plugin 打包在 `plugins/b3ehive`，并通过仓库内 mar
 
 ## Plugin 包含什么
 
-plugin 暴露五个 Codex skills：
+plugin 暴露五个核心 Codex skills 以及两个附带 `b3e-math` 形式化数学配套 skills：
 
 - `compete-cron-builder`
 - `execution-cron-builder`
 - `learn-cron-builder`
 - `optimization-cron-builder`
 - `looper-cron-builder`
+- `b3e-math-macro` *（附带形式化数学配套）*
+- `b3e-math-micro` *（附带形式化数学配套）*
 
 每个 skill 在 `plugins/b3ehive/skills/<skill>/` 下保留自己的 `SKILL.md`、`agents/`、`references/` 和可选 `scripts/`。
 
@@ -79,6 +81,8 @@ plugins/b3ehive/
     learn-cron-builder/
     optimization-cron-builder/
     looper-cron-builder/
+    b3e-math-macro/
+    b3e-math-micro/
 ```
 
 `.agents/plugins/marketplace.json` 是仓库 marketplace catalog。它把 `b3ehive` marketplace entry 指向 `./plugins/b3ehive`。
