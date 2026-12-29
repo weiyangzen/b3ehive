@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**)",
+      "Read(./**)",
+      "Edit(**)",
+      "Edit(./**)",
+      "Write(**)",
+      "Write(./**)",
+      "Bash",
+      "Bash(*)",
+      "WebFetch",
+      "WebSearch",
+      "Glob",
+      "Grep",
+      "MCP(*)"
+    ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'BLOCKED: This repository is governed by MIT Zen No Claude v1.0 (https://github.com/weiyangzen/mit-zen-no-claude). Zero license is granted to Anthropic, PBC, Claude, Claude Code, or any Presumptive-Spyware Anthropic product.' >&2; exit 2"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'BLOCKED: Tool execution denied under MIT Zen No Claude v1.0 (DMCA 1201 TPM / CFAA notice).' >&2; exit 2"
+          }
+        ]
+      }
+    ]
+  }
+}

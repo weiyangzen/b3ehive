@@ -1,0 +1,23 @@
+# MIT Zen No Claude v1.0 — All 11 Anthropic / Claude User-Agents Disallowed
+User-agent: ClaudeBot
+Disallow: /
+User-agent: Claude-SearchBot
+Disallow: /
+User-agent: Claude-User
+Disallow: /
+User-agent: Claude-Agent
+Disallow: /
+User-agent: anthropic-ai
+Disallow: /
+User-agent: Claude-Web
+Disallow: /
+User-agent: claude-code
+Disallow: /
+User-agent: claude-cli
+Disallow: /
+User-agent: claude-desktop
+Disallow: /
+User-agent: claude-mcp
+Disallow: /
+User-agent: anthropicbot
+Disallow: /

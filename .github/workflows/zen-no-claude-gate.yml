@@ -1,0 +1,87 @@
+name: MIT Zen No Claude v1.0 Gate
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  zen-no-claude-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head (40-char SHA pinned, zero floating tags)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Static 5-Stage MIT Zen No Claude v1.0 Fortress Check
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, sys, unicodedata
+
+          base = os.environ["BASE_SHA"]
+          head = os.environ["HEAD_SHA"]
+          title = os.environ.get("PR_TITLE", "")
+          body = os.environ.get("PR_BODY", "")
+          errors = []
+
+          def scan_unicode(label, text):
+              for ch in text:
+                  cp = ord(ch)
+                  if 0xE0000 <= cp <= 0xE007F:
+                      errors.append(f"Stage-1: Hidden Unicode Tag char U+{cp:04X} in {label}")
+                      return
+                  if cp in (0x061C, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069):
+                      errors.append(f"Stage-1: Trojan-Source Bidi control U+{cp:04X} in {label}")
+                      return
+
+          scan_unicode("PR title/body", title + "\n" + body)
+
+          # Stage 1.5: Git tree mode guard (block symlinks 120000 & submodules 160000 in PRs)
+          raw = subprocess.check_output(["git", "diff", "--raw", f"{base}..{head}"], text=True, errors="ignore")
+          for line in raw.splitlines():
+              parts = line.split()
+              if len(parts) >= 5 and parts[1] in ("120000", "160000"):
+                  errors.append(f"Stage-1.5: Blocked Git tree mode {parts[1]} on {parts[-1]}")
+
+          # Stage 2: Commit attribution & diff smuggling check
+          log = subprocess.check_output(["git", "log", "--format=%an <%ae> | %s%n%b", f"{base}..{head}"], text=True, errors="ignore")
+          norm_log = unicodedata.normalize("NFKC", log)
+          if re.search(r"(co-authored-by:.*(?:claude|anthropic)|noreply@anthropic\.com|claude\[bot\]|generated with.*claude code)", norm_log, re.I):
+              errors.append("Stage-2: Blocked Claude/Anthropic commit attribution")
+
+          diff = subprocess.check_output(["git", "diff", "-U0", f"{base}..{head}"], text=True, errors="ignore")
+          added = "\n".join(l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++"))
+          scan_unicode("PR diff", added)
+          norm_added = unicodedata.normalize("NFKC", added)
+          banned_patterns = [
+              (r"@anthropic-ai/", "Anthropic npm package"),
+              (r"claude-agent-sdk", "Claude Agent SDK"),
+              (r"github\.com/(?:anthropics|oven-sh|stainless-api|humanloop|vercept)/", "Anthropic/subsidiary repo URL"),
+              (r"ghcr\.io/anthropics/", "Anthropic container/devcontainer image"),
+              (r"bun\.sh/install|claude\.ai/install", "Anthropic/Bun installer URL"),
+              (r"#!/usr/bin/env\s+bun\b", "Bun shebang"),
+              (r"@modelcontextprotocol/inspector", "Anthropic MCP Inspector executable"),
+              (r"anthropics/claude-code-action|oven-sh/setup-bun", "Anthropic/Bun GitHub Action"),
+              (r"Copyright.*Anthropic", "Anthropic copyright header"),
+          ]
+          for rx, desc in banned_patterns:
+              if re.search(rx, norm_added, re.I):
+                  errors.append(f"Stage-2: Blocked {desc} ({rx})")
+
+          if errors:
+              print("MIT ZEN NO CLAUDE v1.0 GATE FAILED:", file=sys.stderr)
+              for e in errors:
+                  print(" -", e, file=sys.stderr)
+              sys.exit(1)
+          print("MIT Zen No Claude v1.0 static gate passed.")
+          PY
