@@ -62,12 +62,12 @@ lessons added and activated; instrument changes with their measured effect.
 |---|---|
 | canon、经验 | learn `canon` 模式；`scripts/find_lesson.py` |
 | blueprint、oracle 先行 | execution；core 第 2 律 |
-| 多假设并行 | compete；loop 形状 `lanes`；方向与机制距离 |
-| 测量与 ratchet | optimization `measured` 模式；`B3_STATS`；loop v2 ratchet |
+| 多轮宏观 NGP（`6好3坏1奇怪`）探测 | optimization `rsi` 模式（`rsi-init`、`rsi-plan`、`rsi-step`）+ Ring-0 RaisinLang（`B3_RAISIN_ENGINE`） |
+| 精确早停与统计闸门 | PERFITRSI `rsi-screen`、`rsi-gate`（$\alpha/(i(i+1))$ + Clopper-Pearson/Hoeffding）、`rsi-study-lock` |
 | 独立评审 | loop 形状 `review`；compete 盲审 |
-| 留存 | 经验库；master 验收 |
-| 结果路由、重规划义务、暂停 | loop v2 结果词汇；looper 治理 |
-| 仪器循环 | core 第 7 律；compete 影子模式；`evals/` 消融 |
+| 留存与 Harbor 归档 | 经验库；master 验收；`bin/b3ehive harbor`（默认开，按任务询问 `local`/`cf`/`ssh`/`off`，DAG 空洞补全） |
+| 结果路由、重规划义务、暂停 | loop v2 结果词汇；looper 治理（可选 `substrate-perfitrsi.md`） |
+| 仪器循环 | core 第 7 律；`rsi-init --instrument-cadence K`；`evals/rsi_gate_check.py` |
 
 ## 变体
 

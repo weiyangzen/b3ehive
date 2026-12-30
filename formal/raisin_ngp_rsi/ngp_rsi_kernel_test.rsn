@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+// Executable RefEval test harness for `ngp_rsi_kernel.rsn` (`raisin test`).
+module b3ehive::ngp_rsi_kernel_test;
+
+import ngp_rsi_kernel;
+
+fn t_abs_f64(x: f64) -> f64 effect(pure) {
+    if x < 0.0 { return 0.0 - x; }
+    return x;
+}
+
+@test
+fn test_macro_and_micro_allocation() -> u64 effect(pure) {
+    arena a(4096u64) {
+        let mut out: MutSlice<u64> = a.alloc_slice::<u64>(3u64);
+        let rc1: u64 = ngp_rsi_kernel::b3e_rsn_macro_ngp_allocate(10u64, 1u64, out);
+        if rc1 != 0u64 || out[0] != 6u64 || out[1] != 3u64 || out[2] != 1u64 {
+            return 1u64;
+        }
+        let rc2: u64 = ngp_rsi_kernel::b3e_rsn_macro_ngp_allocate(5u64, 0u64, out);
+        if rc2 != 0u64 || out[0] != 3u64 || out[1] != 1u64 || out[2] != 1u64 {
+            return 2u64;
+        }
+        let mut b: u64 = 1u64;
+        while b <= 25u64 {
+            let _r3: u64 = ngp_rsi_kernel::b3e_rsn_macro_ngp_allocate(b, 1u64, out);
+            if out[0] +% out[1] +% out[2] != b || out[0] < 1u64 {
+                return 3u64;
+            }
+            let _r4: u64 = ngp_rsi_kernel::b3e_rsn_macro_ngp_allocate(b, 0u64, out);
+            if out[0] +% out[1] +% out[2] != b || out[0] < 1u64 {
+                return 4u64;
+            }
+            b = b +% 1u64;
+        }
+    }
+    return 0u64;
+}
+
+@test
+fn test_perfitrsi_clopper_pearson_exact_scipy_match() -> u64 effect(pure) {
+    arena a(4096u64) {
+        let mut ci: MutSlice<f64> = a.alloc_slice::<f64>(2u64);
+        let _r1: u64 = ngp_rsi_kernel::b3e_rsn_paired_cp_interval(44u64, 16u64, 500u64, ci);
+        if t_abs_f64(ci[0] - 0.01522685223194175) > 2.0e-12 { return 1u64; }
+        if t_abs_f64(ci[1] - 0.1099403940916413) > 2.0e-12 { return 2u64; }
+
+        let _r2: u64 = ngp_rsi_kernel::b3e_rsn_paired_cp_interval(78u64, 9u64, 500u64, ci);
+        if t_abs_f64(ci[0] - 0.08252964294780857) > 2.0e-12 { return 3u64; }
+        if t_abs_f64(ci[1] - 0.1968919942298927) > 2.0e-12 { return 4u64; }
+
+        let _r3: u64 = ngp_rsi_kernel::b3e_rsn_paired_cp_interval(30u64, 0u64, 30u64, ci);
+        if t_abs_f64(ci[0] - 0.6292359678858851) > 2.0e-12 { return 5u64; }
+        if t_abs_f64(ci[1] - 1.0) > 2.0e-12 { return 6u64; }
+    }
+    return 0u64;
+}
+
+@test
+fn test_perfitrsi_gate_alpha_spending_and_early_stop() -> u64 effect(pure) {
+    arena a(4096u64) {
+        let mut metrics: MutSlice<f64> = a.alloc_slice::<f64>(5u64);
+        let f1: u64 = ngp_rsi_kernel::b3e_rsn_perfit_review_gate(
+            20u64, 5u64, 30u64, 30u64, 500u64, 500u64, 1u64, 0u64, 0.0, 1u64, metrics
+        );
+        if f1 != 0u64 { return 1u64; }
+        let f2: u64 = ngp_rsi_kernel::b3e_rsn_perfit_review_gate(
+            20u64, 5u64, 30u64, 30u64, 500u64, 500u64, 10u64, 0u64, 0.0, 1u64, metrics
+        );
+        if (f2 & 4u64) == 0u64 { return 2u64; }
+
+        let mut batch: MutSlice<i64> = a.alloc_slice::<i64>(1u64);
+        let st1: i64 = ngp_rsi_kernel::b3e_rsn_exact_early_stop(8i64, 4i64, 10i64, 16i64, batch);
+        if st1 != 0i64 || batch[0] != 2i64 { return 3u64; }
+        let st2: i64 = ngp_rsi_kernel::b3e_rsn_exact_early_stop(10i64, 2i64, 10i64, 16i64, batch);
+        if st2 != 1i64 || batch[0] != 0i64 { return 4u64; }
+        let st3: i64 = ngp_rsi_kernel::b3e_rsn_exact_early_stop(7i64, 2i64, 10i64, 16i64, batch);
+        if st3 != -1i64 || batch[0] != 0i64 { return 5u64; }
+    }
+    return 0u64;
+}
+
+@test
+fn test_macro_ngp_outlier_robustness() -> u64 effect(pure) {
+    arena a(4096u64) {
+        let mut scores: MutSlice<f64> = a.alloc_slice::<f64>(5u64);
+        let mut mask: MutSlice<u8> = a.alloc_slice::<u8>(5u64);
+        let mut scratch: MutSlice<f64> = a.alloc_slice::<f64>(10u64);
+        let mut adv: MutSlice<f64> = a.alloc_slice::<f64>(5u64);
+        scores[0] = 80.0;
+        scores[1] = 82.0;
+        scores[2] = 84.0;
+        scores[3] = 86.0;
+        scores[4] = 1000000.0;
+        let mut i: u64 = 0u64;
+        while i < 5u64 {
+            mask[i] = 1u8;
+            i = i +% 1u64;
+        }
+        let rc: u64 = ngp_rsi_kernel::b3e_rsn_robust_ngp_advantage(scores[0..5], mask[0..5], 1u64, scratch, adv);
+        if rc != 0u64 { return 1u64; }
+        if t_abs_f64(adv[4] - 3.5) > 1.0e-9 { return 2u64; }
+        if adv[3] <= 0.5 { return 3u64; }
+        if adv[0] >= -0.5 { return 4u64; }
+    }
+    return 0u64;
+}

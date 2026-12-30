@@ -14,6 +14,7 @@ required_files=(
   "references/core.md"
   "references/loop.md"
   "references/substrate-cron.md"
+  "references/harbor.md"
   "references/lessons.md"
 )
 

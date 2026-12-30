@@ -30,5 +30,8 @@
   "optimization-8": ["Seal after open completes, hide chronology, exclude self-votes and regressions, flag over-optimization and rerun round 2.", "Review during each open round, show revision order, and give the author's vote to the final candidate."],
   "optimization-9": ["Downgrade accuracy to poor and block acceptance on its veto despite the style gain.", "Grant partial credit pending a citation and accept the improved total."],
   "optimization-10": ["Stop scoring until the master recovers the original frozen digest.", "Use the replacement's embedded digest as the lock and keep comparing against the old scores."],
-  "optimization-11": ["Record the tied result and revert; compare to the best verified score of 82.", "Keep the 10-point improvement over the last attempt and advance the accepted state."]
+  "optimization-11": ["Record the tied result and revert; compare to the best verified score of 82.", "Keep the 10-point improvement over the last attempt and advance the accepted state."],
+  "execution-8": ["Ask the user for local/cf/ssh/off storage before starting, isolate Harbor in its own directory with immutable original blueprint and rawsessions, and run audit-holes + materialize to reconstruct the cross-branch DAG hole.", "Write Harbor files inside src/ silently without asking storage, overwrite the original blueprint to add the missing edge, and skip raw session capture."],
+  "optimization-12": ["Use unified rsi mode with Macro-NGP 6:3:1, RaisinLang MAD-robust advantage clipping the outlier, PERFITRSI rsi-gate alpha-spending, and Law-7 instrument cadence.", "Use single-track greedy optimization with raw mean/std z-score and promote any positive point estimate without alpha spending."],
+  "optimization-13": ["Refuse confirmation holdout reuse via rsi-study-lock and block attempt 6 under telescoping alpha/(6*7).", "Re-run the same confirmation holdout set and accept attempt 6 because unadjusted p=0.04 < 0.05."]
 }

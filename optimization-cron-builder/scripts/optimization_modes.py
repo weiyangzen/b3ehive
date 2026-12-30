@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Mechanical helpers for b3ehive v3.3.0 optimization modes.
+"""Mechanical helpers for b3ehive v3.5.0 optimization & unified RSI modes.
 
-Zero-dependency stdlib CLI backing:
-- Mode 1.X (ngp-boost): bounded candidate zoo (size Z), 3-good (3x accelerate) /
-  1-bad (inhibit) / 1-weird (grace trial) probing planner and GRPO-relative
-  advantage updater.
+Zero-dependency stdlib CLI (with optional Ring-0 RaisinLang native acceleration) backing:
+- Mode 1.X (ngp-boost) & Mode 4 (rsi — unified Multi-Round Macro-NGP + PERFITRSI):
+  bounded candidate zoo (size Z), switchable Macro-NGP 6-good / 3-bad / 1-weird
+  (or Micro-NGP 3-good / 1-bad / 1-weird) probing planner, MAD-guarded Huberized
+  robust advantage, PERFITRSI v0.13.0 exact review-gate with telescoping alpha-spending,
+  Clopper-Pearson Bonferroni paired intervals, Hoeffding bounds, exact zero-loss
+  (required, control) early-stopping screen, single-unblind holdout study registry,
+  and Law-7 instrument-loop cadence.
 - Mode 2 (rubric): Cartesian-product weighted rubric builder, sha256 validator,
   and linear or quadratic-well scoring with veto and ratchet ledger.
 - Mode 3 (blind-review): deferred post-hoc blind-review sealer (fails closed
@@ -15,15 +19,50 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import itertools
 import json
 import math
+import os
 import pathlib
 import random
 import secrets
 import statistics
+import subprocess
 import sys
+import time
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+
+def _load_raisin_bridge():
+    bridge_path = pathlib.Path(__file__).resolve().parent / "raisin_bridge.py"
+    spec = importlib.util.spec_from_file_location("_b3e_raisin_bridge", bridge_path)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec is not None and spec.loader is not None
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_RB = _load_raisin_bridge()
+
+DEFAULT_PERFIT_POLICY: Dict[str, Any] = {
+    "min_pairs": 30,
+    "gain_bps": 500,
+    "protected_bps": 200,
+    "cost_bps": 1000,
+    "alpha_bps": 500,
+    "primary_metric": "passed",
+    "cost_metric": None,
+    "protected_metrics": [],
+    "measurement": {
+        "repeats": 0,
+        "judge_version": None,
+        "latency_metric": None,
+        "groups": [],
+        "min_group_pairs": 6,
+        "max_group_loss_bps": 100,
+    },
+}
 
 
 GRADE_ALIASES = {
@@ -81,8 +120,46 @@ def _canonical_sha256(obj: Any) -> str:
 
 
 # =============================================================================
-# Mode 1.X: NGP-Boost (Non-Greedy Probing Boost + Bounded Candidate Zoo)
+# Mode 1.X (NGP-Boost) & Mode 4 (Unified Multi-Round Macro-NGP + PERFITRSI RSI)
 # =============================================================================
+
+MACRO_GOOD_DIRECTIVES = [
+    "leader_exploit_3x_accelerate",
+    "runnerup_orthogonal_exploit_3x",
+    "soup_recombination_multi_winner",
+    "contrastive_extrapolation_winners_minus_3bad",
+    "precision_bottleneck_refinement",
+    "robustness_and_anti_regression_hardening",
+]
+
+MICRO_GOOD_DIRECTIVES = [
+    "leader_exploit_3x_accelerate",
+    "runnerup_or_soup_recombination_3x",
+    "contrastive_extrapolation_winners_minus_losers_3x",
+]
+
+MACRO_BAD_DIRECTIVES = [
+    "inhibit_primary_negative_boundary_control",
+    "overfit_and_group_regression_sentinel",
+    "orthogonal_contrastive_repulsion_anchor",
+]
+
+
+def _parse_switch(value: Optional[str], default: bool) -> bool:
+    if value is None or value == "":
+        return default
+    low = str(value).strip().lower()
+    if low in ("on", "true", "1", "yes"):
+        return True
+    if low in ("off", "false", "0", "no"):
+        return False
+    raise ValueError(f"invalid switch value '{value}' (expected on|off)")
+
+
+def _make_engine(engine_mode: Optional[str] = None):
+    mode = engine_mode or os.environ.get("B3_RAISIN_ENGINE", "auto")
+    return _RB.NgpRsiEngine(mode)
+
 
 def _token_set(cand: Dict[str, Any]) -> set[str]:
     tokens = set()
@@ -105,32 +182,32 @@ def _mechanism_distance(a: Dict[str, Any], b: Dict[str, Any]) -> float:
     return 1.0 - (len(sa & sb) / len(union))
 
 
-def _allocate_role_counts(budget: int) -> Tuple[int, int, int]:
-    """Allocate 3-good / 1-bad / 1-weird ratio for any probe budget >= 3."""
-    if budget <= 0:
-        return (0, 0, 0)
-    if budget == 1:
-        return (1, 0, 0)
-    if budget == 2:
-        return (1, 0, 1)
-    if budget == 5:
-        return (3, 1, 1)
-    bad = max(1, round(budget * 0.2))
-    weird = max(1, round(budget * 0.2))
-    good = budget - bad - weird
-    if good < 1:
-        good = 1
-        while good + bad + weird > budget:
-            if bad > 1:
-                bad -= 1
-            elif weird > 1:
-                weird -= 1
-            else:
-                break
-    return (good, bad, weird)
+def _allocate_role_counts(
+    budget: int,
+    macro_mode: bool = False,
+    engine: Optional[Any] = None,
+) -> Tuple[int, int, int]:
+    """Allocate Macro-NGP 6:3:1 or Micro-NGP 3:1:1 slot counts via Raisin/Python engine."""
+    eng = engine or _make_engine()
+    return eng.allocate_slots(budget, macro_mode=macro_mode)
 
 
-def cmd_ngp_init(args: argparse.Namespace) -> int:
+def _resolve_profile(args: argparse.Namespace, default_macro: bool) -> Tuple[str, bool]:
+    macro_flag = getattr(args, "macro_ngp", None)
+    profile_arg = getattr(args, "profile", None)
+    if macro_flag is not None:
+        is_macro = _parse_switch(macro_flag, default_macro)
+        return ("macro-6-3-1" if is_macro else "micro-3-1-1", is_macro)
+    if profile_arg is not None:
+        if profile_arg == "macro-6-3-1":
+            return ("macro-6-3-1", True)
+        if profile_arg == "micro-3-1-1":
+            return ("micro-3-1-1", False)
+        raise ValueError(f"unknown profile '{profile_arg}'")
+    return ("macro-6-3-1" if default_macro else "micro-3-1-1", default_macro)
+
+
+def _init_ngp_rsi_state(args: argparse.Namespace, default_macro: bool, default_rsi_gate: bool) -> int:
     if args.grace_rounds < 1:
         print("ERROR: --grace-rounds must be positive", file=sys.stderr)
         return 2
@@ -145,52 +222,131 @@ def cmd_ngp_init(args: argparse.Namespace) -> int:
     if min_zoo < 1 or min_zoo > args.zoo_size:
         print("ERROR: --min-zoo must satisfy 1 <= min_zoo <= zoo_size", file=sys.stderr)
         return 2
+    try:
+        profile, is_macro = _resolve_profile(args, default_macro=default_macro)
+        rsi_gate_on = _parse_switch(getattr(args, "rsi_gate", None), default_rsi_gate)
+        early_stop_on = _parse_switch(getattr(args, "early_stop", None), default_rsi_gate)
+        engine = _make_engine(getattr(args, "engine", None))
+    except (ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    cadence = int(getattr(args, "instrument_cadence", 0) or 0)
+    if cadence < 0:
+        print("ERROR: --instrument-cadence must be >= 0", file=sys.stderr)
+        return 2
+
+    probe_ratio = {"good": 6, "bad": 3, "weird": 1} if is_macro else {"good": 3, "bad": 1, "weird": 1}
+    default_probe_budget = 10 if is_macro else 5
+    perfit_policy = {
+        "min_pairs": int(getattr(args, "min_pairs", DEFAULT_PERFIT_POLICY["min_pairs"])),
+        "gain_bps": int(getattr(args, "gain_bps", DEFAULT_PERFIT_POLICY["gain_bps"])),
+        "protected_bps": int(getattr(args, "protected_bps", DEFAULT_PERFIT_POLICY["protected_bps"])),
+        "cost_bps": int(getattr(args, "cost_bps", DEFAULT_PERFIT_POLICY["cost_bps"])),
+        "alpha_bps": int(getattr(args, "alpha_bps", DEFAULT_PERFIT_POLICY["alpha_bps"])),
+        "primary_metric": str(getattr(args, "primary_metric", DEFAULT_PERFIT_POLICY["primary_metric"])),
+        "cost_metric": getattr(args, "cost_metric", None),
+        "protected_metrics": list(getattr(args, "protected_metrics", None) or []),
+        "measurement": dict(DEFAULT_PERFIT_POLICY["measurement"]),
+    }
+
     state = {
-        "schema": "b3ehive.ngp_zoo.v1",
+        "schema": "b3ehive.ngp_rsi.v2" if (is_macro or rsi_gate_on or cadence > 0) else "b3ehive.ngp_zoo.v1",
         "config": {
+            "profile": profile,
+            "macro_ngp": is_macro,
+            "macro_robust_advantage": is_macro,
+            "default_probe_budget": default_probe_budget,
             "zoo_size": args.zoo_size,
             "min_zoo": min_zoo,
             "curr_zoo_budget": args.zoo_size,
-            "probe_ratio": {"good": 3, "bad": 1, "weird": 1},
+            "probe_ratio": probe_ratio,
             "good_accel_mult": args.good_accel,
             "bad_inhibit_mult": args.bad_inhibit,
             "grace_rounds": args.grace_rounds,
             "subprime_tol": args.subprime_tol,
             "catastrophe_tol": args.catastrophe_tol,
+            "rsi_gate": rsi_gate_on,
+            "exact_early_stop": early_stop_on,
+            "instrument_cadence": cadence,
+            "engine_mode": engine.requested_mode,
+            "perfit_policy": perfit_policy,
         },
         "anchor_sha": args.anchor_sha or "",
         "round": 0,
+        "shadow_attempt": 0,
+        "object_accepted_count": 0,
+        "object_accepted_since_instrument": 0,
+        "instrument_accepted_count": 0,
         "best_leader_id": None,
         "best_score": None,
+        "master_accepted_leader_id": None,
+        "master_accepted_score": None,
         "subprime_overtakes": 0,
         "pool": [],
         "inhibited_lineages": {},
+        "repulsion_anchors": [],
         "last_contrastive_hint": {"push_toward": [], "push_away_from": []},
+        "last_rsi_gate": None,
     }
     _write_json(pathlib.Path(args.out), state)
-    print(json.dumps({"status": "initialized", "zoo_size": args.zoo_size, "out": args.out}))
+    print(json.dumps({
+        "status": "initialized",
+        "schema": state["schema"],
+        "profile": profile,
+        "macro_ngp": is_macro,
+        "rsi_gate": rsi_gate_on,
+        "exact_early_stop": early_stop_on,
+        "instrument_cadence": cadence,
+        "zoo_size": args.zoo_size,
+        "engine": engine.info(),
+        "out": args.out,
+    }))
     return 0
+
+
+def cmd_ngp_init(args: argparse.Namespace) -> int:
+    return _init_ngp_rsi_state(args, default_macro=False, default_rsi_gate=False)
+
+
+def cmd_rsi_init(args: argparse.Namespace) -> int:
+    return _init_ngp_rsi_state(args, default_macro=True, default_rsi_gate=True)
 
 
 def cmd_ngp_plan(args: argparse.Namespace) -> int:
     state = _read_json(pathlib.Path(args.state))
     cfg = state["config"]
-    probe_budget = args.probe_budget if args.probe_budget is not None else 5
-    n_good, n_bad, n_weird = _allocate_role_counts(probe_budget)
+    is_macro = bool(cfg.get("macro_ngp", False))
+    if getattr(args, "macro_ngp", None) is not None:
+        try:
+            is_macro = _parse_switch(args.macro_ngp, is_macro)
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+
+    try:
+        engine = _make_engine(getattr(args, "engine", None) or cfg.get("engine_mode"))
+    except (ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    default_budget = 10 if is_macro else 5
+    probe_budget = args.probe_budget if args.probe_budget is not None else int(cfg.get("default_probe_budget", default_budget))
+    n_good, n_bad, n_weird = _allocate_role_counts(probe_budget, macro_mode=is_macro, engine=engine)
+
     pool = [candidate for candidate in state.get("pool", [])
             if candidate.get("lineage") not in state.get("inhibited_lineages", {})]
     good_parents = [c for c in pool if c.get("oracle_passed") is True]
     good_parents.sort(key=lambda c: float(c.get("score", float("-inf"))), reverse=True)
     weird_parents = [c for c in pool if c.get("role") == "weird" or c.get("grace_left", 0) > 0]
     inhibited = sorted(state.get("inhibited_lineages", {}).keys())
+    repulsion_anchors = list(state.get("repulsion_anchors", []))
+
+    good_directives = MACRO_GOOD_DIRECTIVES if is_macro else MICRO_GOOD_DIRECTIVES
+    bad_directives = MACRO_BAD_DIRECTIVES if is_macro else ["suppress_and_record_negative_boundary_for_contrastive_repulsion"]
 
     slots: List[Dict[str, Any]] = []
     idx = 1
-    good_directives = [
-        "leader_exploit_3x_accelerate",
-        "runnerup_or_soup_recombination_3x",
-        "contrastive_extrapolation_winners_minus_losers_3x",
-    ]
     for g in range(n_good):
         parent = good_parents[g % len(good_parents)]["id"] if good_parents else "anchor"
         slots.append({
@@ -203,14 +359,14 @@ def cmd_ngp_plan(args: argparse.Namespace) -> int:
         })
         idx += 1
 
-    for _ in range(n_bad):
+    for b in range(n_bad):
         slots.append({
             "slot_id": f"r{args.round}_slot_{idx}",
             "role": "bad",
             "policy": "inhibit_negative_control",
             "step_mult": cfg["bad_inhibit_mult"],
             "parent_id": "anchor",
-            "directive": "suppress_and_record_negative_boundary_for_contrastive_repulsion",
+            "directive": bad_directives[b % len(bad_directives)],
             "do_not_retry_without_new_evidence": inhibited,
         })
         idx += 1
@@ -228,12 +384,31 @@ def cmd_ngp_plan(args: argparse.Namespace) -> int:
         })
         idx += 1
 
+    cadence = int(cfg.get("instrument_cadence", 0) or 0)
+    since_inst = int(state.get("object_accepted_since_instrument", 0) or 0)
+    loop_track = "instrument" if (cadence > 0 and since_inst >= cadence) else "object"
+
+    rsi_gate_on = bool(cfg.get("rsi_gate", False))
+    next_attempt = int(state.get("shadow_attempt", 0)) + 1
+    alpha_bps = int((cfg.get("perfit_policy") or DEFAULT_PERFIT_POLICY).get("alpha_bps", 500))
+    alpha_allocated = engine.alpha_spend(alpha_bps, next_attempt) if rsi_gate_on else None
+
     plan = {
-        "schema": "b3ehive.ngp_plan.v1",
+        "schema": "b3ehive.ngp_plan.v2" if (is_macro or rsi_gate_on) else "b3ehive.ngp_plan.v1",
         "round": args.round,
+        "profile": "macro-6-3-1" if is_macro else "micro-3-1-1",
+        "loop_track": loop_track,
         "zoo_size_cap": cfg["zoo_size"],
         "counts": {"good": n_good, "bad": n_bad, "weird": n_weird},
+        "rsi_gate": {
+            "enabled": rsi_gate_on,
+            "exact_early_stop": bool(cfg.get("exact_early_stop", False)),
+            "next_shadow_attempt": next_attempt if rsi_gate_on else None,
+            "alpha_allocated": alpha_allocated,
+        },
+        "engine": engine.info(),
         "contrastive_hint": state.get("last_contrastive_hint", {"push_toward": [], "push_away_from": []}),
+        "repulsion_anchors": repulsion_anchors,
         "inhibited_lineages": inhibited,
         "slots": slots,
     }
@@ -243,10 +418,702 @@ def cmd_ngp_plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _merge_perfit_policy(base: Optional[Dict[str, Any]], override: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    pol = json.loads(json.dumps(DEFAULT_PERFIT_POLICY))
+    for src in (base, override):
+        if not isinstance(src, dict):
+            continue
+        for k, v in src.items():
+            if k == "measurement" and isinstance(v, dict):
+                pol["measurement"].update(v)
+            elif v is not None:
+                pol[k] = v
+    return pol
+
+
+def evaluate_perfit_review_gate(
+    doc: Dict[str, Any],
+    policy: Optional[Dict[str, Any]] = None,
+    attempt: Optional[int] = None,
+    engine: Optional[Any] = None,
+) -> Tuple[bool, Dict[str, Any]]:
+    """Evaluate a PERFITRSI v0.13.0 statistical admission gate via Ring-0 Raisin/Python kernel."""
+    eng = engine or _make_engine()
+    pol = _merge_perfit_policy(policy, None)
+    if attempt is not None and (type(attempt) is not int or attempt < 1):
+        raise ValueError("attempt must be a positive integer")
+
+    pairs = doc.get("pairs")
+    if not isinstance(pairs, list) or not pairs:
+        raise ValueError("pairs: expected non-empty array")
+
+    meas = pol["measurement"]
+    repeats = int(meas.get("repeats", 0) or 0)
+    if repeats < 0 or repeats > 128:
+        raise ValueError("measurement.repeats must be in [0, 128]")
+    judge_version = meas.get("judge_version")
+    if repeats > 1 and not judge_version:
+        raise ValueError("measurement.judge_version is required when repeats > 1")
+
+    primary = str(doc.get("primary_metric") or pol.get("primary_metric") or "passed")
+    cost_metric = doc.get("cost_metric") if "cost_metric" in doc else pol.get("cost_metric")
+    protected_metrics = list(doc.get("protected_metrics") or pol.get("protected_metrics") or [])
+    groups_cfg = list(meas.get("groups") or [])
+    min_group_pairs = int(meas.get("min_group_pairs", 6) or 0)
+    max_group_loss_bps = int(meas.get("max_group_loss_bps", 100) or 0)
+    latency_metric = meas.get("latency_metric")
+
+    def _extract_score(rec: Dict[str, Any]) -> Optional[float]:
+        if judge_version and rec.get("judge_version") != judge_version:
+            raise ValueError(f"judge_version mismatch: expected {judge_version}, got {rec.get('judge_version')}")
+        raw = rec.get(primary)
+        if raw is None:
+            return None
+        if repeats == 0:
+            if not isinstance(raw, bool):
+                raise ValueError(f"expected boolean primary metric '{primary}'")
+            return 1.0 if raw else 0.0
+        vals = [raw] if repeats == 1 else raw
+        if not isinstance(vals, list) or len(vals) != repeats:
+            raise ValueError(f"expected {repeats} judge repeats for '{primary}'")
+        nums: List[float] = []
+        for item in vals:
+            if item is None:
+                return None
+            if not _finite_number(item) or not (0.0 <= float(item) <= 1.0):
+                raise ValueError("graded score must be a finite number in [0, 1]")
+            nums.append(float(item))
+        return math.fsum(nums) / len(nums)
+
+    wins = 0
+    losses = 0
+    ties = 0
+    deltas: List[float] = []
+    case_audit: List[Dict[str, Any]] = []
+    group_stats: Dict[str, List[float]] = {g: [] for g in groups_cfg}
+    lat_base: List[float] = []
+    lat_cand: List[float] = []
+    cost_base = 0.0
+    cost_cand = 0.0
+    cost_pairs = 0
+    prot_deltas: Dict[str, List[float]] = {m: [] for m in protected_metrics}
+    vetoes: List[str] = []
+    missing_fields: List[str] = []
+
+    for idx, pair in enumerate(pairs):
+        if not isinstance(pair, dict) or not isinstance(pair.get("baseline"), dict) or not isinstance(pair.get("candidate"), dict):
+            raise ValueError(f"pairs[{idx}] must contain baseline and candidate objects")
+        base = pair["baseline"]
+        cand = pair["candidate"]
+        case_id = str(pair.get("case_id", f"case_{idx:04d}"))
+
+        a = _extract_score(base)
+        b = _extract_score(cand)
+
+        if repeats == 0:
+            before = None if a is None else (a > 0.5)
+            after = None if b is None else (b > 0.5)
+            if before is False and after is True:
+                outcome = "fix"
+                wins += 1
+                deltas.append(1.0)
+            elif before is True and after is False:
+                outcome = "regression"
+                losses += 1
+                deltas.append(-1.0)
+            elif before is True and after is True:
+                outcome = "both_passed"
+                ties += 1
+                deltas.append(0.0)
+            elif before is False and after is False:
+                outcome = "both_failed"
+                ties += 1
+                deltas.append(0.0)
+            else:
+                outcome = "unscored"
+            case_audit.append({
+                "case_id": case_id,
+                "snapshot_id": pair.get("snapshot_id"),
+                "baseline_evidence_id": base.get("evidence_id"),
+                "candidate_evidence_id": cand.get("evidence_id"),
+                "baseline_primary": before,
+                "candidate_primary": after,
+                "outcome": outcome,
+            })
+        else:
+            if a is not None and b is not None:
+                d = b - a
+                deltas.append(d)
+                if d > 1e-15:
+                    outcome = "fix"
+                    wins += 1
+                elif d < -1e-15:
+                    outcome = "regression"
+                    losses += 1
+                else:
+                    outcome = "tied"
+                    ties += 1
+            else:
+                outcome = "unscored"
+            case_audit.append({
+                "case_id": case_id,
+                "snapshot_id": pair.get("snapshot_id"),
+                "baseline_evidence_id": base.get("evidence_id"),
+                "candidate_evidence_id": cand.get("evidence_id"),
+                "baseline_primary": a,
+                "candidate_primary": b,
+                "outcome": outcome,
+            })
+
+        if groups_cfg:
+            gname = _text(pair.get("group"))
+            if gname not in group_stats:
+                raise ValueError(f"undeclared group '{gname}' in pair {case_id}")
+            if a is not None and b is not None:
+                group_stats[gname].append(b - a)
+
+        if latency_metric:
+            la = base.get(latency_metric)
+            lb = cand.get(latency_metric)
+            if _finite_number(la) and _finite_number(lb) and float(la) >= 0 and float(lb) >= 0:
+                lat_base.append(float(la))
+                lat_cand.append(float(lb))
+            else:
+                missing_fields.append(f"{case_id}.{latency_metric}")
+
+        if cost_metric:
+            ca = base.get(cost_metric)
+            cb = cand.get(cost_metric)
+            if _finite_number(ca) and _finite_number(cb) and float(ca) >= 0 and float(cb) >= 0:
+                cost_base += float(ca)
+                cost_cand += float(cb)
+                cost_pairs += 1
+            else:
+                missing_fields.append(f"{case_id}.{cost_metric}")
+
+        for pm in protected_metrics:
+            pa = base.get(pm)
+            pb = cand.get(pm)
+            if isinstance(pa, bool) and isinstance(pb, bool):
+                prot_deltas[pm].append((1.0 if pb else 0.0) - (1.0 if pa else 0.0))
+            elif _finite_number(pa) and _finite_number(pb):
+                prot_deltas[pm].append(float(pb) - float(pa))
+
+    # Group non-regression guard
+    groups_report: Dict[str, Any] = {}
+    for gname, gdeltas in group_stats.items():
+        gn = len(gdeltas)
+        enough = gn >= min_group_pairs
+        if not enough:
+            missing_fields.append(f"group {gname} needs {min_group_pairs} pairs (has {gn})")
+        mean_d = (math.fsum(gdeltas) / gn) if gn else None
+        breach = bool(enough and mean_d is not None and mean_d < -(float(max_group_loss_bps) / 10000.0))
+        if breach:
+            vetoes.append(f"primary score regressed in group {gname}")
+        groups_report[gname] = {"pairs": gn, "mean_delta": mean_d, "breach": breach}
+
+    # Latency p95/p99 guard
+    latency_report: Dict[str, Any] = {}
+    cost_bps = int(pol["cost_bps"])
+    if latency_metric and lat_base and len(lat_base) == len(pairs) and len(lat_cand) == len(pairs):
+        lat_base.sort()
+        lat_cand.sort()
+        for q in (95, 99):
+            idx_q = max(0, ((len(lat_base) * q + 99) // 100) - 1)
+            breach = lat_cand[idx_q] > lat_base[idx_q] * (1.0 + cost_bps / 10000.0)
+            latency_report[f"p{q}"] = {
+                "metric": latency_metric,
+                "baseline": lat_base[idx_q],
+                "candidate": lat_cand[idx_q],
+                "breach": breach,
+            }
+            if breach:
+                vetoes.append(f"{latency_metric} p{q} exceeded cost_bps={cost_bps} allowance")
+
+    # Cost guard
+    cost_report: Optional[Dict[str, Any]] = None
+    if cost_metric and cost_pairs > 0:
+        ratio_ok = cost_cand <= cost_base * (1.0 + cost_bps / 10000.0) if cost_base > 0 else cost_cand == 0.0
+        cost_report = {
+            "metric": cost_metric,
+            "baseline_total": cost_base,
+            "candidate_total": cost_cand,
+            "breach": not ratio_ok,
+        }
+        if not ratio_ok:
+            vetoes.append(f"{cost_metric} exceeded cost_bps={cost_bps} cap")
+
+    # Protected metrics guard
+    protected_report: Dict[str, Any] = {}
+    prot_bps = int(pol["protected_bps"])
+    for pm, pds in prot_deltas.items():
+        if pds:
+            mean_pd = math.fsum(pds) / len(pds)
+            breach = mean_pd < -(float(prot_bps) / 10000.0)
+            protected_report[pm] = {"pairs": len(pds), "mean_delta": mean_pd, "breach": breach}
+            if breach:
+                vetoes.append(f"protected metric '{pm}' regressed beyond protected_bps={prot_bps}")
+
+    guards_ok = (len(vetoes) == 0 and len(missing_fields) == 0)
+    total_pairs = len(pairs)
+    comparable_pairs = len(deltas)
+    mean_gain = (math.fsum(deltas) / comparable_pairs) if comparable_pairs > 0 else 0.0
+
+    flags, metrics = eng.perfit_review_gate(
+        wins=wins,
+        losses=losses,
+        comparable_pairs=comparable_pairs,
+        min_pairs=int(pol["min_pairs"]),
+        gain_bps=int(pol["gain_bps"]),
+        alpha_bps=int(pol["alpha_bps"]),
+        attempt=int(attempt or 0),
+        graded=(repeats > 0),
+        graded_mean_gain=mean_gain,
+        guards_ok=guards_ok,
+    )
+
+    reasons: List[str] = []
+    if flags & 1:
+        reasons.append(f"comparable_pairs ({comparable_pairs}) < min_pairs ({pol['min_pairs']})")
+    if flags & 2:
+        reasons.append(f"absolute_gain ({metrics['absolute_gain']:.6f}) below required gain_bps ({pol['gain_bps']})")
+    if flags & 4:
+        reasons.append(
+            f"Insufficient paired evidence at allocated one-sided alpha={metrics['alpha']:.6g} (p={metrics['p_value']:.6g})."
+        )
+    if flags & 8:
+        reasons.extend(vetoes)
+        for mf in missing_fields:
+            reasons.append(f"missing required guard observation: {mf}")
+
+    ready = (flags == 0)
+    verdict = "recommend_review" if ready else ("insufficient_evidence" if flags == 4 else "blocked")
+    missing_primary = total_pairs - comparable_pairs
+    net = wins - losses
+
+    admission: Dict[str, Any] = {
+        "method": "one_sided_paired_hoeffding_fixed_n/v1" if repeats > 0 else "one_sided_paired_sign_fixed_n/v1",
+        "policy": pol,
+        "shadow_attempt": attempt,
+        "alpha": metrics["alpha"],
+        "p_value": metrics["p_value"],
+        "significant": bool((flags & 4) == 0),
+        "paired_ci_95": [metrics["ci_low"], metrics["ci_high"]],
+        "paired_ci_method": "paired_hoeffding_fixed_n" if (repeats > 0 or comparable_pairs > 1_000_000) else "paired_discordance_clopper_pearson_bonferroni_fixed_n",
+        "engine": eng.info(),
+    }
+    if repeats == 0:
+        admission["missing_primary_net_bounds"] = [net - missing_primary, net + missing_primary]
+
+    report = {
+        "schema": "perfit-rsi-review-gate/v1",
+        "status": "ready_for_human_review" if ready else "blocked",
+        "case_audit": case_audit,
+        "review": {
+            "verdict": verdict,
+            "decision": {"passed": ready, "reasons": reasons},
+            "reasons": reasons,
+            "admission": admission,
+            "score_diagnostics": {
+                "primary_metric": primary,
+                "total_pairs": total_pairs,
+                "comparable_pairs": comparable_pairs,
+                "counts": {"improved": wins, "regressed": losses, "tied": ties},
+                "absolute_gain": metrics["absolute_gain"],
+            },
+            "guards": {
+                "groups": groups_report,
+                "latency": latency_report,
+                "cost": cost_report,
+                "protected": protected_report,
+                "vetoes": vetoes,
+                "missing": missing_fields,
+            },
+        },
+    }
+    return ready, report
+
+
+def cmd_rsi_gate(args: argparse.Namespace) -> int:
+    try:
+        doc = _read_json(pathlib.Path(args.input))
+        policy = _read_json(pathlib.Path(args.policy)) if args.policy else None
+        engine = _make_engine(getattr(args, "engine", None))
+    except Exception as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    state = None
+    state_path = pathlib.Path(args.state) if args.state else None
+    attempt = args.attempt
+    if state_path is not None:
+        state = _read_json(state_path)
+        if policy is None:
+            policy = state.get("config", {}).get("perfit_policy")
+        if attempt is None:
+            attempt = int(state.get("shadow_attempt", 0)) + 1
+
+    try:
+        ready, report = evaluate_perfit_review_gate(doc, policy=policy, attempt=attempt, engine=engine)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    # Optional cross-check with external Rust PERFITRSI binary when explicitly provided
+    ext_bin = getattr(args, "perfitrsi_bin", "") or os.environ.get("B3_RSI_BIN", "")
+    if ext_bin and pathlib.Path(ext_bin).is_file():
+        cmd = [ext_bin, "review-gate", str(args.input)]
+        if args.policy:
+            cmd.extend(["--policy", str(args.policy)])
+        if attempt is not None:
+            cmd.extend(["--attempt", str(attempt)])
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        report["external_perfitrsi_crosscheck"] = {
+            "bin": ext_bin,
+            "exit_code": proc.returncode,
+            "agrees_with_builtin": (proc.returncode == 0) == ready,
+        }
+
+    if state is not None and state_path is not None:
+        state["shadow_attempt"] = int(attempt or 1)
+        state["last_rsi_gate"] = {
+            "status": report["status"],
+            "attempt": attempt,
+            "alpha": report["review"]["admission"]["alpha"],
+            "p_value": report["review"]["admission"]["p_value"],
+            "paired_ci_95": report["review"]["admission"]["paired_ci_95"],
+        }
+        _write_json(state_path, state)
+
+    if args.out:
+        _write_json(pathlib.Path(args.out), report)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0 if ready else 1
+
+
+def cmd_rsi_screen(args: argparse.Namespace) -> int:
+    """Exact zero-loss PERFITRSI (required, control) early-stopping batch screen."""
+    try:
+        panel_doc = _read_json(pathlib.Path(args.panel))
+        engine = _make_engine(getattr(args, "engine", None))
+    except Exception as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    context_id = str(panel_doc.get("context", "default"))
+    parent_id = str(panel_doc.get("parent_id", "parent"))
+    candidates = list(panel_doc.get("candidates", []))
+    scores_map = panel_doc.get("scores", {})
+    min_deltas = panel_doc.get("minimum_deltas", [1, 0])
+    width = int(args.batch_width if args.batch_width is not None else panel_doc.get("batch_width", 16))
+    order = str(args.order or panel_doc.get("order", "session_history"))
+    if not candidates or parent_id not in scores_map or len(min_deltas) != 2:
+        print("ERROR: panel must declare parent_id, non-empty candidates, scores, and minimum_deltas[2]", file=sys.stderr)
+        return 2
+
+    parent_req = scores_map[parent_id].get("required", [])
+    parent_ctrl = scores_map[parent_id].get("control", [])
+    n_req, n_ctrl = len(parent_req), len(parent_ctrl)
+    if n_req == 0 or n_ctrl == 0:
+        print("ERROR: required and control splits must be non-empty", file=sys.stderr)
+        return 2
+
+    budget = int(args.budget if args.budget is not None else panel_doc.get("budget", (len(candidates) + 1) * (n_req + n_ctrl)))
+
+    # Optional persistent cross-round SessionHistory cache
+    cache_path = pathlib.Path(args.session_cache) if args.session_cache else None
+    cache: Dict[str, Any] = {
+        "context": context_id,
+        "sizes": [n_req, n_ctrl],
+        "versions": {},
+        "totals": {"required": {}, "control": {}},
+    }
+    if cache_path and cache_path.is_file():
+        loaded = _read_json(cache_path)
+        if loaded.get("context") == context_id and loaded.get("sizes") == [n_req, n_ctrl]:
+            cache = loaded
+
+    charged = 0
+    visited = 0
+    host_calls = 0
+
+    def fetch_batch(version: str, split: str, indices: Sequence[int]) -> List[bool]:
+        nonlocal charged, host_calls
+        vmap = cache["versions"].setdefault(version, {"required": {}, "control": {}})
+        smap = vmap[split]
+        missing = [i for i in indices if str(i) not in smap]
+        if missing:
+            allowed = missing[: max(0, budget - charged)]
+            if allowed:
+                row = scores_map[version][split]
+                vals = [bool(row[i]) for i in allowed]
+                for idx_i, val in zip(allowed, vals):
+                    smap[str(idx_i)] = val
+                    tmap = cache["totals"][split]
+                    f_cnt, obs_cnt = tmap.get(str(idx_i), [0, 0])
+                    tmap[str(idx_i)] = [f_cnt + (0 if val else 1), obs_cnt + 1]
+                charged += len(allowed)
+                host_calls += 1
+        return [smap[str(i)] for i in indices if str(i) in smap]
+
+    def read_cell(version: str, split: str, i: int) -> Optional[bool]:
+        nonlocal visited
+        vmap = cache["versions"].setdefault(version, {"required": {}, "control": {}})
+        if str(i) in vmap[split]:
+            visited += 1
+            return bool(vmap[split][str(i)])
+        if charged >= budget:
+            return None
+        fetch_batch(version, split, [i])
+        if str(i) not in vmap[split]:
+            return None
+        visited += 1
+        return bool(vmap[split][str(i)])
+
+    # Read parent splits lazily (cached across rounds!)
+    parent_sums: Dict[str, Optional[int]] = {"required": None, "control": None}
+    local_obs: Dict[str, List[List[int]]] = {}
+
+    def ensure_parent(split: str, size: int) -> Optional[int]:
+        if parent_sums[split] is not None:
+            return parent_sums[split]
+        psum = 0
+        obs: List[List[int]] = []
+        for start in range(0, size, max(1, width)):
+            chunk = list(range(start, min(size, start + max(1, width))))
+            fetch_batch(parent_id, split, chunk)
+            for idx_i in chunk:
+                v = read_cell(parent_id, split, idx_i)
+                if v is None:
+                    return None
+                obs.append([0 if v else 1, 1])
+                psum += 1 if v else 0
+        parent_sums[split] = psum
+        local_obs[split] = obs
+        return psum
+
+    def sort_indices(cid: str, split: str, size: int) -> List[int]:
+        if order == "session_history":
+            own = cache["versions"].get(cid, {}).get(split, {})
+            counts = []
+            for i in range(size):
+                f_cnt, obs_cnt = cache["totals"][split].get(str(i), local_obs[split][i])
+                if str(i) in own and obs_cnt > 1:
+                    f_cnt -= (0 if own[str(i)] else 1)
+                    obs_cnt -= 1
+                counts.append((f_cnt, obs_cnt))
+        else:
+            counts = [(x[0], x[1]) for x in local_obs[split]]
+
+        # Exact cross-multiplied comparison matching PERFITRSI search.rs (zero float rounding)
+        from functools import cmp_to_key
+
+        def cmp_idx(i: int, j: int) -> int:
+            a, b = counts[i]
+            c, d = counts[j]
+            lhs = (1 + a) * (2 + d)
+            rhs = (1 + c) * (2 + b)
+            if lhs == rhs:
+                return -1 if i < j else (1 if i > j else 0)
+            diff = -1 if lhs < rhs else 1
+            return -diff if split == "required" else diff
+
+        return sorted(range(size), key=cmp_to_key(cmp_idx))
+
+    terminal = "none_qualified"
+    accepted: Optional[str] = None
+    split_specs = [("required", n_req, int(min_deltas[0])), ("control", n_ctrl, int(min_deltas[1]))]
+
+    for cid in candidates:
+        cand_ok = True
+        exhausted = False
+        for split, size, delta in split_specs:
+            if delta <= -size:
+                continue
+            if delta > size:
+                cand_ok = False
+                break
+            psum = ensure_parent(split, size)
+            if psum is None:
+                exhausted = True
+                break
+            target = psum + delta
+            if target <= 0:
+                continue
+            if target > size:
+                cand_ok = False
+                break
+
+            ordered = sort_indices(cid, split, size)
+            successes = 0
+            remaining = size
+            pos = 0
+            while pos < size:
+                status, batch_sz = engine.exact_early_stop(successes, remaining, target, width)
+                if status == 1:
+                    break
+                if status == -1:
+                    cand_ok = False
+                    break
+                batch_indices = ordered[pos : pos + batch_sz]
+                fetch_batch(cid, split, batch_indices)
+                for idx_i in batch_indices:
+                    val = read_cell(cid, split, idx_i)
+                    if val is None:
+                        exhausted = True
+                        break
+                    if order != "parent":
+                        local_obs[split][idx_i][0] += 0 if val else 1
+                        local_obs[split][idx_i][1] += 1
+                    successes += 1 if val else 0
+                    remaining -= 1
+                    st_now, _ = engine.exact_early_stop(successes, remaining, target, 1)
+                    if st_now == 1:
+                        pos = size
+                        break
+                    if st_now == -1:
+                        cand_ok = False
+                        pos = size
+                        break
+                if exhausted or not cand_ok or pos >= size:
+                    break
+                pos += len(batch_indices)
+
+            if exhausted or not cand_ok:
+                break
+
+        if exhausted:
+            terminal = "budget_exhausted"
+            break
+        if cand_ok:
+            accepted = cid
+            terminal = "qualified"
+            break
+
+    if cache_path is not None:
+        _write_json(cache_path, cache)
+
+    full_cells = (len(candidates) + 1) * (n_req + n_ctrl)
+    savings_pct = round(100.0 * (1.0 - (charged / full_cells)), 2) if full_cells > 0 else 0.0
+
+    report: Dict[str, Any] = {
+        "schema": "b3ehive.rsi_screen.v1",
+        "role": "finite_table_screen_only",
+        "terminal": terminal,
+        "candidate": accepted,
+        "cells_read": charged,
+        "cache_hits": max(0, visited - charged),
+        "host_calls": host_calls,
+        "full_table_cells": full_cells,
+        "savings_pct": savings_pct,
+        "order": order,
+        "batch_width": width,
+        "engine": engine.info(),
+    }
+
+    if args.verify_exact and terminal != "budget_exhausted":
+        p_req = sum(1 for x in parent_req if x)
+        p_ctrl = sum(1 for x in parent_ctrl if x)
+        exact_winner = None
+        for cid in candidates:
+            c_req = sum(1 for x in scores_map[cid]["required"] if x)
+            c_ctrl = sum(1 for x in scores_map[cid]["control"] if x)
+            if (c_req - p_req) >= int(min_deltas[0]) and (c_ctrl - p_ctrl) >= int(min_deltas[1]):
+                exact_winner = cid
+                break
+        report["exact_verified"] = (exact_winner == accepted)
+        if not report["exact_verified"]:
+            print(f"ERROR: exact early-stop mismatch: got {accepted}, expected {exact_winner}", file=sys.stderr)
+            return 1
+
+    if args.out:
+        _write_json(pathlib.Path(args.out), report)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
+
+
+def cmd_rsi_study_lock(args: argparse.Namespace) -> int:
+    """Single-unblind confirmation holdout registry (prevents p-hacking holdout reuse)."""
+    reg_path = pathlib.Path(args.registry)
+    reg: Dict[str, Any] = _read_json(reg_path) if reg_path.is_file() else {
+        "schema": "b3ehive.rsi_study_registry.v1",
+        "studies": {},
+        "unblinded_hashes": {},
+    }
+
+    if args.action == "status":
+        print(json.dumps(reg, indent=2, ensure_ascii=False))
+        return 0
+
+    study_id = _text(args.study_id)
+    if not study_id:
+        print("ERROR: --study-id is required", file=sys.stderr)
+        return 2
+
+    if args.action == "register":
+        if args.cases_file:
+            raw = pathlib.Path(args.cases_file).read_bytes()
+            sha = hashlib.sha256(raw).hexdigest()
+        elif args.cases_sha256:
+            sha = _text(args.cases_sha256)
+        else:
+            print("ERROR: supply --cases-file or --cases-sha256", file=sys.stderr)
+            return 2
+        if sha in reg["unblinded_hashes"]:
+            prev = reg["unblinded_hashes"][sha]
+            print(
+                f"ERROR: confirmation_cases_sha256 {sha} was already unblinded by study '{prev}'; "
+                "refusing holdout reuse",
+                file=sys.stderr,
+            )
+            return 1
+        if study_id in reg["studies"]:
+            print(f"ERROR: study_id '{study_id}' already registered", file=sys.stderr)
+            return 1
+        reg["studies"][study_id] = {
+            "confirmation_cases_sha256": sha,
+            "registered_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "unblinded": False,
+            "unblinded_at_utc": None,
+            "receipt_sha256": None,
+        }
+        _write_json(reg_path, reg)
+        print(json.dumps({"status": "registered", "study_id": study_id, "confirmation_cases_sha256": sha}, indent=2))
+        return 0
+
+    if args.action == "unblind":
+        entry = reg["studies"].get(study_id)
+        if not entry:
+            print(f"ERROR: unknown study_id '{study_id}'", file=sys.stderr)
+            return 1
+        sha = entry["confirmation_cases_sha256"]
+        if entry["unblinded"] or sha in reg["unblinded_hashes"]:
+            print(f"ERROR: study '{study_id}' (or its confirmation holdout {sha}) is already unblinded", file=sys.stderr)
+            return 1
+        entry["unblinded"] = True
+        entry["unblinded_at_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        entry["receipt_sha256"] = _text(args.receipt_sha256) or None
+        reg["unblinded_hashes"][sha] = study_id
+        _write_json(reg_path, reg)
+        print(json.dumps({"status": "unblinded_once", "study_id": study_id, "confirmation_cases_sha256": sha}, indent=2))
+        return 0
+
+    print(f"ERROR: unknown action '{args.action}'", file=sys.stderr)
+    return 2
+
+
 def cmd_ngp_update(args: argparse.Namespace) -> int:
     state_path = pathlib.Path(args.state)
     state = _read_json(state_path)
     cfg = state["config"]
+    is_macro = bool(cfg.get("macro_ngp", False))
+    macro_robust = bool(cfg.get("macro_robust_advantage", is_macro))
+    try:
+        engine = _make_engine(getattr(args, "engine", None) or cfg.get("engine_mode"))
+    except (ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
     payload = _read_json(pathlib.Path(args.results))
     raw_candidates = payload.get("candidates", []) if isinstance(payload, dict) else []
     if not isinstance(raw_candidates, list) or not raw_candidates:
@@ -312,14 +1179,12 @@ def cmd_ngp_update(args: argparse.Namespace) -> int:
             inhibited.pop(lineage, None)
         evaluated.append(cand)
 
-    finite_scores = [
-        c["score"] for c in evaluated
-        if math.isfinite(c["score"]) and not c.get("catastrophe") and not c.get("blocked_inhibited_lineage")
+    scores_vec = [c["score"] for c in evaluated]
+    valid_mask = [
+        math.isfinite(c["score"]) and not c.get("catastrophe") and not c.get("blocked_inhibited_lineage")
+        for c in evaluated
     ]
-    scale = max(1.0, max(map(abs, finite_scores), default=0.0))
-    count = len(finite_scores) or 1
-    mu = math.fsum(score / scale for score in finite_scores) / count
-    sigma = math.sqrt(math.fsum((score / scale - mu) ** 2 for score in finite_scores) / count)
+    adv_vec = engine.robust_ngp_advantage(scores_vec, valid_mask, macro_robust=macro_robust)
 
     good_accel_ids: List[str] = []
     bad_inhibited_ids: List[str] = []
@@ -343,11 +1208,7 @@ def cmd_ngp_update(args: argparse.Namespace) -> int:
         if args.inhibited_ledger:
             _append_tsv(pathlib.Path(args.inhibited_ledger), ["lineage", *entry], [lineage, *entry.values()])
 
-    for c in evaluated:
-        if not c["catastrophe"] and not c.get("blocked_inhibited_lineage") and sigma > 1e-12 / scale:
-            adv = (c["score"] / scale - mu) / (sigma + 1e-9 / scale)
-        else:
-            adv = 0.0
+    for c, adv in zip(evaluated, adv_vec):
         c["advantage"] = round(adv, 6)
 
         is_bad = (
@@ -454,10 +1315,66 @@ def cmd_ngp_update(args: argparse.Namespace) -> int:
     survivors = survivors[:zoo_cap]
 
     winners_mechs = {str(merged_by_id[cid].get("mechanism") or merged_by_id[cid]["lineage"]) for cid in good_accel_ids}
+    # Multi-anchor repulsion memory (up to 3 orthogonal bad anchors in Macro-NGP)
+    anchor_cap = 3 if is_macro else 1
+    existing_anchors = list(state.get("repulsion_anchors", []))
+    for m in losers_mechs:
+        if m and m not in existing_anchors:
+            existing_anchors.append(m)
+    repulsion_anchors = existing_anchors[-anchor_cap:]
+    state["repulsion_anchors"] = repulsion_anchors
+
     contrastive_hint = {
         "push_toward": sorted(winners_mechs.difference(losers_mechs)),
-        "push_away_from": sorted(set(losers_mechs)),
+        "push_away_from": sorted(set(losers_mechs) | set(repulsion_anchors)) if is_macro else sorted(set(losers_mechs)),
     }
+
+    # Optional PERFITRSI statistical review-gate admission on multi-round RSI promotion
+    rsi_gate_result: Optional[Dict[str, Any]] = None
+    paired_eval_doc = None
+    if getattr(args, "paired_eval", ""):
+        paired_eval_doc = _read_json(pathlib.Path(args.paired_eval))
+    elif isinstance(payload, dict) and isinstance(payload.get("paired_eval"), dict):
+        paired_eval_doc = payload["paired_eval"]
+
+    rsi_gate_on = bool(cfg.get("rsi_gate", False))
+    loop_track = str(payload.get("loop_track", "object")) if isinstance(payload, dict) else "object"
+
+    if rsi_gate_on and paired_eval_doc is not None:
+        attempt = int(state.get("shadow_attempt", 0)) + 1
+        pol = cfg.get("perfit_policy") or DEFAULT_PERFIT_POLICY
+        try:
+            ready, gate_rep = evaluate_perfit_review_gate(paired_eval_doc, policy=pol, attempt=attempt, engine=engine)
+        except ValueError as exc:
+            print(f"ERROR: paired_eval gate error: {exc}", file=sys.stderr)
+            return 2
+        state["shadow_attempt"] = attempt
+        rsi_gate_result = {
+            "status": gate_rep["status"],
+            "verdict": gate_rep["review"]["verdict"],
+            "attempt": attempt,
+            "alpha": gate_rep["review"]["admission"]["alpha"],
+            "p_value": gate_rep["review"]["admission"]["p_value"],
+            "paired_ci_95": gate_rep["review"]["admission"]["paired_ci_95"],
+            "reasons": gate_rep["review"]["reasons"],
+        }
+        state["last_rsi_gate"] = rsi_gate_result
+        if ready and state.get("best_leader_id"):
+            state["master_accepted_leader_id"] = state["best_leader_id"]
+            state["master_accepted_score"] = state["best_score"]
+            if loop_track == "instrument":
+                state["instrument_accepted_count"] = int(state.get("instrument_accepted_count", 0)) + 1
+                state["object_accepted_since_instrument"] = 0
+            else:
+                state["object_accepted_count"] = int(state.get("object_accepted_count", 0)) + 1
+                state["object_accepted_since_instrument"] = int(state.get("object_accepted_since_instrument", 0)) + 1
+    elif not rsi_gate_on and state.get("best_leader_id"):
+        state["master_accepted_leader_id"] = state["best_leader_id"]
+        state["master_accepted_score"] = state["best_score"]
+
+    cadence = int(cfg.get("instrument_cadence", 0) or 0)
+    instrument_due = bool(cadence > 0 and int(state.get("object_accepted_since_instrument", 0)) >= cadence)
+
     state["round"] = round_num
     state["pool"] = survivors
     state["last_contrastive_hint"] = contrastive_hint
@@ -488,17 +1405,23 @@ def cmd_ngp_update(args: argparse.Namespace) -> int:
 
     summary = {
         "round": round_num,
+        "profile": "macro-6-3-1" if is_macro else "micro-3-1-1",
         "pool_size": len(survivors),
         "zoo_cap": zoo_cap,
         "leader_id": state.get("best_leader_id"),
         "best_score": state.get("best_score"),
+        "master_accepted_leader_id": state.get("master_accepted_leader_id"),
         "good_accel_ids": good_accel_ids,
         "bad_inhibited_ids": bad_inhibited_ids,
         "weird_trial_ids": weird_trial_ids,
         "blocked_inhibited": blocked_inhibited,
         "subprime_overtake": subprime_overtake,
         "survivor_ids": [s["id"] for s in survivors],
+        "repulsion_anchors": repulsion_anchors,
         "contrastive_hint": contrastive_hint,
+        "rsi_gate": rsi_gate_result,
+        "instrument_loop_due": instrument_due,
+        "engine": engine.info(),
     }
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
@@ -1170,36 +2093,108 @@ def cmd_blind_unseal(args: argparse.Namespace) -> int:
     return 0
 
 
+def _add_shared_ngp_init_args(parser: argparse.ArgumentParser, default_zoo: int, default_cadence: int) -> None:
+    parser.add_argument("--zoo-size", type=int, default=default_zoo)
+    parser.add_argument("--min-zoo", type=int, default=None)
+    parser.add_argument("--good-accel", type=float, default=3.0)
+    parser.add_argument("--bad-inhibit", type=float, default=0.35)
+    parser.add_argument("--grace-rounds", type=int, default=2)
+    parser.add_argument("--subprime-tol", type=float, default=0.15)
+    parser.add_argument("--catastrophe-tol", type=float, default=0.40)
+    parser.add_argument("--profile", choices=("micro-3-1-1", "macro-6-3-1"), default=None)
+    parser.add_argument("--macro-ngp", choices=("on", "off"), default=None, help="Toggle Macro-NGP 6:3:1 + MAD robust advantage")
+    parser.add_argument("--rsi-gate", choices=("on", "off"), default=None, help="Toggle PERFITRSI statistical review-gate + alpha-spending")
+    parser.add_argument("--early-stop", choices=("on", "off"), default=None, help="Toggle PERFITRSI exact zero-loss early stopping")
+    parser.add_argument("--engine", choices=("auto", "raisin", "python", "off"), default=None, help="Toggle RaisinLang Ring-0 kernel backend")
+    parser.add_argument("--instrument-cadence", type=int, default=default_cadence, help="Open Law-7 instrument round after every K accepted object rounds (0=off)")
+    parser.add_argument("--min-pairs", type=int, default=DEFAULT_PERFIT_POLICY["min_pairs"])
+    parser.add_argument("--gain-bps", type=int, default=DEFAULT_PERFIT_POLICY["gain_bps"])
+    parser.add_argument("--protected-bps", type=int, default=DEFAULT_PERFIT_POLICY["protected_bps"])
+    parser.add_argument("--cost-bps", type=int, default=DEFAULT_PERFIT_POLICY["cost_bps"])
+    parser.add_argument("--alpha-bps", type=int, default=DEFAULT_PERFIT_POLICY["alpha_bps"])
+    parser.add_argument("--anchor-sha", default="")
+    parser.add_argument("--out", required=True)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="optimization_modes.py", description="b3ehive v3.3.0 optimization mode engine")
+    p = argparse.ArgumentParser(prog="optimization_modes.py", description="b3ehive v3.5.0 optimization & unified Macro-NGP / PERFITRSI engine")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    # NGP-Boost
-    p_ni = sub.add_parser("ngp-init", help="Initialize bounded NGP candidate zoo (size Z)")
-    p_ni.add_argument("--zoo-size", type=int, default=5)
-    p_ni.add_argument("--min-zoo", type=int, default=None)
-    p_ni.add_argument("--good-accel", type=float, default=3.0)
-    p_ni.add_argument("--bad-inhibit", type=float, default=0.35)
-    p_ni.add_argument("--grace-rounds", type=int, default=2)
-    p_ni.add_argument("--subprime-tol", type=float, default=0.15)
-    p_ni.add_argument("--catastrophe-tol", type=float, default=0.40)
-    p_ni.add_argument("--anchor-sha", default="")
-    p_ni.add_argument("--out", required=True)
+    # Mode 1.X: NGP-Boost (switchable Micro 3:1:1 <-> Macro 6:3:1 + optional PERFITRSI)
+    p_ni = sub.add_parser("ngp-init", help="Initialize bounded NGP candidate zoo (size Z; optional Macro-NGP 6:3:1 & PERFITRSI)")
+    _add_shared_ngp_init_args(p_ni, default_zoo=5, default_cadence=0)
     p_ni.set_defaults(func=cmd_ngp_init)
 
-    p_np = sub.add_parser("ngp-plan", help="Plan 3-good / 1-bad / 1-weird probing slots for next round")
+    p_np = sub.add_parser("ngp-plan", help="Plan NGP probing slots (3:1:1 micro or 6:3:1 macro) for next round")
     p_np.add_argument("--state", required=True)
     p_np.add_argument("--round", type=int, required=True)
-    p_np.add_argument("--probe-budget", type=int, default=5)
+    p_np.add_argument("--probe-budget", type=int, default=None)
+    p_np.add_argument("--macro-ngp", choices=("on", "off"), default=None)
+    p_np.add_argument("--engine", choices=("auto", "raisin", "python", "off"), default=None)
     p_np.add_argument("--out", default="")
     p_np.set_defaults(func=cmd_ngp_plan)
 
-    p_nu = sub.add_parser("ngp-update", help="Update NGP zoo after disjoint scout oracle evaluation")
+    p_nu = sub.add_parser("ngp-update", help="Update NGP zoo after disjoint scout oracle evaluation (with optional PERFITRSI gate)")
     p_nu.add_argument("--state", required=True)
     p_nu.add_argument("--results", required=True)
+    p_nu.add_argument("--paired-eval", default="", help="Optional paired baseline/candidate JSON for PERFITRSI admission gate")
+    p_nu.add_argument("--engine", choices=("auto", "raisin", "python", "off"), default=None)
     p_nu.add_argument("--ledger", default="")
     p_nu.add_argument("--inhibited-ledger", default="")
     p_nu.set_defaults(func=cmd_ngp_update)
+
+    # Mode 4: Unified Multi-Round RSI (Macro-NGP 6:3:1 + PERFITRSI + RaisinLang + Law-7 Instrument Loop)
+    p_ri = sub.add_parser("rsi-init", help="Initialize unified multi-round RSI state (Macro-NGP 6:3:1 + PERFITRSI + RaisinLang)")
+    _add_shared_ngp_init_args(p_ri, default_zoo=8, default_cadence=3)
+    p_ri.set_defaults(func=cmd_rsi_init)
+
+    p_rp = sub.add_parser("rsi-plan", help="Plan next multi-round RSI wave (Macro-NGP 6:3:1, object/instrument track, alpha budget)")
+    p_rp.add_argument("--state", required=True)
+    p_rp.add_argument("--round", type=int, required=True)
+    p_rp.add_argument("--probe-budget", type=int, default=None)
+    p_rp.add_argument("--macro-ngp", choices=("on", "off"), default=None)
+    p_rp.add_argument("--engine", choices=("auto", "raisin", "python", "off"), default=None)
+    p_rp.add_argument("--out", default="")
+    p_rp.set_defaults(func=cmd_ngp_plan)
+
+    p_rst = sub.add_parser("rsi-step", help="Update unified RSI round (Macro-NGP zoo + PERFITRSI gate + instrument cadence)")
+    p_rst.add_argument("--state", required=True)
+    p_rst.add_argument("--results", required=True)
+    p_rst.add_argument("--paired-eval", default="")
+    p_rst.add_argument("--engine", choices=("auto", "raisin", "python", "off"), default=None)
+    p_rst.add_argument("--ledger", default="")
+    p_rst.add_argument("--inhibited-ledger", default="")
+    p_rst.set_defaults(func=cmd_ngp_update)
+
+    p_rg = sub.add_parser("rsi-gate", help="Run PERFITRSI v0.13.0 exact statistical review gate with telescoping alpha-spending")
+    p_rg.add_argument("--input", required=True, help="Paired baseline/candidate evaluation JSON")
+    p_rg.add_argument("--policy", default="", help="Optional PERFITRSI gate policy JSON")
+    p_rg.add_argument("--state", default="", help="Optional RSI state JSON (advances shadow_attempt atomically)")
+    p_rg.add_argument("--attempt", type=int, default=None, help="Explicit shadow attempt index >= 1 for alpha/(i*(i+1))")
+    p_rg.add_argument("--engine", choices=("auto", "raisin", "python", "off"), default=None)
+    p_rg.add_argument("--perfitrsi-bin", default="", help="Optional external Rust PERFITRSI `rsi` binary for cross-check")
+    p_rg.add_argument("--out", default="")
+    p_rg.set_defaults(func=cmd_rsi_gate)
+
+    p_rsn = sub.add_parser("rsi-screen", help="Run PERFITRSI exact zero-loss (required, control) early-stopping batch screen")
+    p_rsn.add_argument("--panel", required=True, help="Frozen binary panel JSON with parent + candidates required/control scores")
+    p_rsn.add_argument("--session-cache", default="", help="Optional cross-round SessionHistory cache JSON")
+    p_rsn.add_argument("--batch-width", type=int, default=None)
+    p_rsn.add_argument("--budget", type=int, default=None)
+    p_rsn.add_argument("--order", choices=("parent", "history", "session_history"), default=None)
+    p_rsn.add_argument("--verify-exact", action="store_true", help="Cross-check exact early-stop decision against full table")
+    p_rsn.add_argument("--engine", choices=("auto", "raisin", "python", "off"), default=None)
+    p_rsn.add_argument("--out", default="")
+    p_rsn.set_defaults(func=cmd_rsi_screen)
+
+    p_rsl = sub.add_parser("rsi-study-lock", help="Manage single-unblind confirmation holdout registry")
+    p_rsl.add_argument("--registry", required=True)
+    p_rsl.add_argument("--action", choices=("register", "unblind", "status"), required=True)
+    p_rsl.add_argument("--study-id", default="")
+    p_rsl.add_argument("--cases-file", default="")
+    p_rsl.add_argument("--cases-sha256", default="")
+    p_rsl.add_argument("--receipt-sha256", default="")
+    p_rsl.set_defaults(func=cmd_rsi_study_lock)
 
     # Rubric
     p_rc = sub.add_parser("rubric-cartesian", help="Build weighted rubric from Cartesian product of axes")

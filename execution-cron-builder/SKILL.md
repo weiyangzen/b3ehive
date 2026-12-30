@@ -18,4 +18,5 @@ Codex workers follow `references/transport-codex-tui.md` in full. Other runners
 follow `references/substrate-cron.md`.
 
 - `references/transport-codex-tui.md`: Codex worker transport
+- `references/harbor.md`: optional Harbor recording (default on; ask local/cf/ssh/off per task; DAG-hole completion)
 - `references/lessons.md`: history

@@ -91,3 +91,24 @@ b3ehive:
   formal:
     verifier: auto        # B3_FORMAL_VERIFIER=auto|native|kernel|off
     toolchain: leanprover/lean4:v4.34.0
+    raisin_engine: auto   # B3_RAISIN_ENGINE=auto|raisin|python|off
+  harbor:
+    enabled: true                  # B3_HARBOR=on|off (default: on)
+    ask_storage_per_task: true     # Ask user before every independent task
+    storage_targets: [local, cf, ssh, off]
+    default_dir: harbor            # Standalone independent directory
+    spec_version: harbor.v1+atif.v2
+    dag_hole_completion: true      # Audit and reconstruct cross-branch / inspired DAG holes
+  optimization_rsi:
+    macro_ngp: on                  # B3_MACRO_NGP=on|off (6:3:1 Macro-NGP + MAD robust advantage)
+    macro_ratio: [6, 3, 1]
+    micro_ratio: [3, 1, 1]
+    rsi_gate: on                   # B3_RSI_GATE=on|off (PERFITRSI v0.13.0 exact gate + alpha/(i*(i+1)))
+    exact_early_stop: on           # B3_EXACT_EARLY_STOP=on|off (zero-loss required/control screen)
+    instrument_cadence: 3          # Law-7 instrument round after every K accepted object rounds
+    perfitrsi_policy:
+      min_pairs: 30
+      gain_bps: 500
+      protected_bps: 200
+      cost_bps: 1000
+      alpha_bps: 500

@@ -29,6 +29,8 @@ not a real run.
 |---|---|
 | [Core Concepts](concepts.md) | [核心概念](concepts.zh-CN.md) |
 | [Blueprint](blueprint.md) | [Blueprint 蓝图](blueprint.zh-CN.md) |
+| [Harbor Archival & DAG-Hole Completion](harbor.md) | [Harbor 记录与 DAG 空洞重构](harbor.zh-CN.md) |
+| [Unified RSI & Macro-NGP (6:3:1) + RaisinLang](rsi-and-macro-ngp.md) | [统一多轮 RSI、宏观 NGP 与 RaisinLang](rsi-and-macro-ngp.zh-CN.md) |
 | [Multi-Layer, Factoring & Lean 4](multi-layer-and-anti-cartesian.md) | [多层蓝图、最小拆解与 Lean 4](multi-layer-and-anti-cartesian.zh-CN.md) |
 | [Codex Plugin](codex-plugin.md) | [Codex Plugin](codex-plugin.zh-CN.md) |
 | [Agent Platform Compatibility](agent-platforms.md) | [Agent 平台兼容性](agent-platforms.zh-CN.md) |

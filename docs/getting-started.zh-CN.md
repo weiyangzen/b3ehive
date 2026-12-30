@@ -9,7 +9,7 @@
 b3ehive 包含五个通用核心 portable skill，以及两个附带且完全兼容 `b3ehive` 逻辑的 `b3e-math` Lean 4 形式化数学配套 skill。所有 skill 共用同一套 `core v2` 律条、`loop v2` 尝试循环和 evidence 规则。
 
 skill 是给 agent 的 instruction set。它不是新的 `b3ehive` 子命令。
-当前 CLI 提供 `compete`、`optimize`、`validate`、`gantt`、`verify-lean`、`doctor`、`sync`、`lint` 和 `check`。
+当前 CLI 提供 `compete`、`optimize`、`harbor`、`validate`、`gantt`、`verify-lean`、`verify-raisin`、`doctor`、`sync`、`lint` 和 `check`。
 
 ## 选择安装路径
 

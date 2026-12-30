@@ -1,7 +1,7 @@
 {
   "name": "b3ehive",
-  "version": "3.3.0+codex.20261227225000",
-  "description": "Five compact core swarm skills plus two bundled b3e-math Lean 4 formal-math companion skills bound by core v2, loop v2, multi-layer stacks, Occam factoring, and S+ formal verification.",
+  "version": "3.5.0+codex.20261230140000",
+  "description": "Five compact core swarm skills + optional normative Harbor recorder (DAG-hole reconstruction) + unified Macro-NGP 6:3:1 / PERFITRSI / RaisinLang RSI engine + two bundled b3e-math Lean 4 companion skills.",
   "author": {
     "name": "Weiyang",
     "url": "https://github.com/weiyangzen"

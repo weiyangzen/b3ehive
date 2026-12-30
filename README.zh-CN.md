@@ -2,300 +2,313 @@
 
 # 🐝 b3ehive
 
-**五核编排 + 附带 [`b3e-math-macro`](b3e-math-macro/SKILL.md) 与 [`b3e-math-micro`](b3e-math-micro/SKILL.md) 形式化数学双 Skill。**  
-**一律，一环，Lean 4 形式化校验。**
+**守纪律的多智能体蜂群编排：内置规范 Harbor 归档、统一宏观 NGP + PERFITRSI + RaisinLang RSI 引擎与 Lean 4 形式化校验。**  
+**一律（`core v2`），一环（`loop v2`），唯 master 复跑方收。**
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [开始使用](docs/getting-started.zh-CN.md) · [Skill 选择](docs/skill-selection.zh-CN.md) · [更新日志](CHANGELOG.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [开始使用](docs/getting-started.zh-CN.md) · [Harbor 指南](docs/harbor.zh-CN.md) · [统一 RSI 与宏观 NGP](docs/rsi-and-macro-ngp.zh-CN.md) · [更新日志](CHANGELOG.md)
 
-[![Version: v3.3.0](https://img.shields.io/badge/Version-v3.3.0-brightgreen)](CHANGELOG.md)
-[![Skills: 5 核心 + b3e-math-macro & micro](https://img.shields.io/badge/Skills-5%20%E6%A0%B8%E5%BF%83%20%2B%20b3e--math--macro%20%26%20micro-0ea5e9)](#bundled-b3e-math-skills)
-[![PutnamBench: 672/672 S+ 已打穿](https://img.shields.io/badge/PutnamBench-672%2F672%20S%2B%20%E5%B7%B2%E6%89%93%E7%A9%BF-16a34a)](#verified-benchmark-results)
-[![Lean 4.34](https://img.shields.io/badge/Lean-4.34.0-blueviolet)](formal/b3elean/)
+[![Version: v3.5.0](https://img.shields.io/badge/Version-v3.5.0-brightgreen)](CHANGELOG.md)
+[![Skills: 5 核心 + 2 b3e-math](https://img.shields.io/badge/Skills-5%20%E6%A0%B8%E5%BF%83%20%2B%202%20b3e--math-0ea5e9)](#4-skill-目录)
+[![Kernels: Lean 4.34 + RaisinLang](https://img.shields.io/badge/Kernels-Lean%204.34%20%2B%20RaisinLang-8b5cf6)](#7-形式化校验与实证榜单)
+[![Harbor: Harbor 1.0 + ATIF v2](https://img.shields.io/badge/Harbor-Harbor%201.0%20%2B%20ATIF%20v2-f59e0b)](#6-规范-harbor-记录与-dag-空洞重构)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0%20(MIT%20No%20Claude)-crimson.svg)](LICENSE)
 
-[![Codex](https://img.shields.io/badge/Codex-Skill%20%2B%20Plugin-blue)](https://github.com/openai/codex)
-[![Cursor](https://img.shields.io/badge/Cursor-Skill-black)](https://cursor.com)
-[![Grok Build](https://img.shields.io/badge/Grok%20Build-Skill-red)](https://x.ai/cli)
-[![opencode](https://img.shields.io/badge/opencode-Skill-green)](https://opencode.ai)
-[![OpenClaw](https://img.shields.io/badge/OpenClaw-Skill-blue)](https://openclaw.ai)
-[![Hermes](https://img.shields.io/badge/Hermes-Skill-purple)](https://hermes-agent.nousresearch.com)
-[![Antigravity](https://img.shields.io/badge/Antigravity-Skill%20%2B%20Plugin-4285F4)](https://antigravity.google/docs/skills)
-[![Pi](https://img.shields.io/badge/Pi-Skill-teal)](https://pi.dev)
-[![OMP](https://img.shields.io/badge/OMP-Skill-indigo)](https://github.com/can1357/oh-my-pi)
-
-[五核编排](#五核编排) · [`b3e-math-macro` 与 `b3e-math-micro`](#bundled-b3e-math-skills) · [实证打穿榜单](#verified-benchmark-results) · [结构](#结构) · [七律](#七律) · [循环](#循环) · [安装](#安装) · [使用](#使用) · [检查](#检查)
+[v3.5.0 新特性](#1-v350-核心升级) · [快速上手](#2-快速上手) · [核心架构](#3-核心架构) · [Skill 目录](#4-skill-目录) · [统一 RSI 与宏观 NGP](#5-统一优化与-rsi-引擎) · [Harbor 归档](#6-规范-harbor-记录与-dag-空洞重构) · [校验与榜单](#7-形式化校验与实证榜单) · [CLI 与门禁](#8-cli-命令与质量门禁) · [文档与仓库结构](#9-文档导航仓库结构与版本历史)
 
 </div>
 
 ---
 
-**b3ehive** 把编码 agent 编成守纪律的蜂群。五个领域无关的核心 skill 覆盖通用工程编排，另附带两个完全兼容 `b3ehive` 逻辑的 Lean 4 形式化数学配套 skill —— **[`b3e-math-macro`](b3e-math-macro/SKILL.md)** 与 **[`b3e-math-micro`](b3e-math-micro/SKILL.md)**。全部七个 skill（五核 + `b3e-math-macro` / `b3e-math-micro`）共守同一部短律（`core v2`），共用同一个尝试循环（`loop v2`），未经 master 复跑一概不收。
-
-## 亮点更新
-
-- **随仓附带 [`b3e-math-macro`](b3e-math-macro/SKILL.md) 与 [`b3e-math-micro`](b3e-math-micro/SKILL.md)（100% 兼容 `b3ehive` 逻辑）。** `b3e-math-macro` 负责多榜单与 Mathlib 级大仓的 Lean 4 战役编排（`T1–T7` 全局聚类、AST `CatCore` 态射压缩、统一 `M` 槽池 DAG 调度、连续升级阶梯与实时引理库蒸馏）；`b3e-math-micro` 负责单题超难定理（`1k–150k+` LOC）的 Contract-First `800–3,500` LOC 多文件递归拆解、`CatCore` 极简微理论、`C++ -O3`/SAT 证人认证、叶节点隔离 NGP `3+1+1` 探测与 **S+ 零争议补全校验**。两者严格绑定 `core v2` 与 `loop v2`，复用同一套安装、同步、lint、doctor 与插件体系。
-- **前沿 Lean 4 数学榜单实证战果。** 基于 `b3e-math-macro` 与 `b3e-math-micro`，Zenkit Labs 已在 **S+ 级验证下正式打穿 `PutnamBench`（`672/672`，`100.0%` `lean-nosolution`）**（零题面改动、`246/246` 答案忠实度审查、仅标准公理、Ring-0 `raisin-lean` 独立双核复验），并在另外 **6 个榜单全部刷穿 100% 可证题**（`IMO-LeanProofBench v2`、`FATE-M`、`FATE-H`、`FATE-X`、`CombiBench` 与 `Lean-Eval SV`，新增 `483` 份 Master 零信任终验证明 + `29/29` 份可编译官方题面 Bug `.lean` 反证，正收口最终 S+ 双文件 `defeq` 与官方验证器封包；详见[实证打穿榜单](#verified-benchmark-results)）。
-- **入口文本精简 74.5%（`v3.3.0`，由 `gpt-6.3-astra xhigh` 优化）。** 五个核心 skill 入口合计从 **9,047 降至 2,304 tokens**，六种优化模式全部保留。以 `open` 为例，算上共享规则和必读章节，从 4,529 降至 1,784 tokens（[静态输入计量](evals/README.zh-CN.md)）。
-- **势阱评分（`well-v1`）与更严验收。** 默认仍为线性评分；若不希望长处掩盖明显短板，可启用 `well-v1`（等权时「中 / 中」与「好 / 差」线性分均为 `50`，势阱分分别为 **`50` 与 `29.29`**，详见 [docs/rubric.zh-CN.md](docs/rubric.zh-CN.md)）。缺证据不得分，与已验证最佳分打平即回退；NGP 在宽限期前先淘汰灾难性探针；盲审隐藏源路径并丢弃自投和重复票。
+**b3ehive** 将编码 agent 组织成可验证的蜂群，跨九大平台运行（Codex、Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity、Pi、OMP）。五个领域无关的核心 skill 覆盖通用工程，两个随仓附带的配套 skill（`b3e-math-macro` 与 `b3e-math-micro`）以同一契约专精 Lean 4 形式化数学。全部七个 skill 共守 `core v2` 与 `loop v2`，支持可选规范 **Harbor** 归档，未经 master 复跑一概不收。
 
 ---
 
-## 五核编排
+## 1. `v3.5.0` 核心升级
 
-面向任意代码库与工程任务的五个通用核心 skill：
-
-| Skill | 适用场景 | 编排方式 |
+| 升级支柱 | 核心能力 | 开关与入口 |
 |---|---|---|
-| [`compete-cron-builder`](compete-cron-builder/SKILL.md) | 单轮方案比较、根因排查、审计 | 一轮有边界的并行比较；先 oracle，次盲审，再计票（自投作废）；或发现去重取并集 |
-| [`execution-cron-builder`](execution-cron-builder/SKILL.md) | 长程实现或多目标矩阵 | 单份 blueprint 或 `master` / `platform` / `leaf` 三层栈化 DAG；奥卡姆最小拆解；worker 隔离；`b3elean` 认证；仅 master 验收 |
-| [`learn-cron-builder`](learn-cron-builder/SKILL.md) | 陌生代码、迁移、翻译、外部知识 | 锁定 manifest 一一映射，或建 pinned canon；深度可选 `what`、`how`、`why` |
-| [`optimization-cron-builder`](optimization-cron-builder/SKILL.md) | 更快、更小、更省、更简或更高质量 | 六模式：`measured` 冻结测量、`design` 设计研究、`open` 开放自检（`N` 轮）、`ngp-boost` `3好/1坏/1奇怪` 候选池、`rubric` 加权封闭评分（`linear` / `well-v1`）、延后 `blind-review` |
-| [`looper-cron-builder`](looper-cron-builder/SKILL.md) | 外挂 loop 粒度或共享治理 | 挂到 item、metric 或 surface 的可选治理层，负责租约、副作用门禁、ROI 与暂停恢复 |
+| **规范 Harbor 记录与 DAG 空洞重构** | 可选、默认开启的 `Harbor 1.0` + `ATIF v2` 独立目录归档：每个独立任务开工必问冷存去向（`local` 本机 / `cf` Cloudflare R2 / `ssh` 远端 / `off` 关闭）；冻结不可变原始蓝图与全量 `rawsessions/`；逐项绑定 agent/subagent 执行；自动审计并重构 `b3e-math` 等跨分支灵感形成的 DAG 任务空洞。 | `B3_HARBOR=on\|off`（默认 `on`）· `core/harbor.md` · `bin/b3ehive harbor` · [docs/harbor.zh-CN.md](docs/harbor.zh-CN.md) |
+| **统一多轮 RSI = 宏观 NGP（`6好3坏1奇怪`）+ PERFITRSI + RaisinLang** | 将 `ngp-boost` 与 `rsi` 优雅合并为同一可开关多轮引擎：**宏观 NGP `6好3坏1奇怪`** + MAD/Huber 截断鲁棒优势（`[-3.5, +3.5]`）+ 3 正交排斥锚；融合 **PERFITRSI v0.13.0** 精确统计闸门（Clopper-Pearson Bonferroni 置信区间、Hoeffding 上界、$\alpha/(i(i+1))$ 显著性分配、零决策损失 `(required, control)` 精确早停、单次解盲留出集锁）；底层由 Ring-0 **RaisinLang（`.rsn`）** 原生内核驱动（`12` 条 `RaisinTT` 定理、与 Python 误差 `1.39e-17`）。 | `B3_MACRO_NGP` · `B3_RSI_GATE` · `B3_EXACT_EARLY_STOP` · `B3_RAISIN_ENGINE=auto\|raisin\|python\|off` · `bin/b3ehive optimize rsi-*` · [docs/rsi-and-macro-ngp.zh-CN.md](docs/rsi-and-macro-ngp.zh-CN.md) |
+| **文档重构与全链路门禁强化** | 重新整理双语 `README` 与文档索引；将 `bin/b3ehive verify-raisin` 纳入 `scripts/check_all.sh`；新增第 7 律评测闸门 `evals/rsi_gate_check.py`、可选持久化 PERFITRSI `looper` 底座、`77` 项单测与 `35` 个策略评测场景。 | `bin/b3ehive verify-raisin` · `scripts/check_all.sh` |
 
 ---
 
-<a id="bundled-b3e-math-skills"></a>
-## 附带配套 Skill：`b3e-math-macro` 与 `b3e-math-micro`
+## 2. 快速上手
 
-> **完全兼容 `b3ehive` 逻辑。** `b3e-math-macro` 与 `b3e-math-micro` 是随 `b3ehive` 附带的 Lean 4 形式化数学专精 skill。它们完整继承同一份 `references/core.md`（**core v2**）、`references/loop.md`（**loop v2**）、`references/substrate-cron.md`、动词授权定词表、结构 lint、多平台安装器、`doctor` 与 Codex/Antigravity 插件包，在不改动任何核心律条的前提下将蜂群编排无缝落到数学形式化证明与核级校验场景。
-
-| 附带 Skill | 定位范围 | 复用的 `b3ehive` 核心原语 | 核心能力 |
-|---|---|---|---|
-| [`b3e-math-macro`](b3e-math-macro/SKILL.md) | 多榜单与 Mathlib 级大仓 Lean 4 战役编排 | `execution` DAG + `looper` 统一 `M` 槽租约 + `learn` canon 蒸馏 | Phase 0 无答案零污染隔离与逐榜契约；Phase 1 全局 `T1–T7` 方向树 × `CatCore` 态射压缩 × 引理基础度排序 × `D0–D4` 实证可解度分级（反误杀门禁）；Phase 2 单一统一 `M` 槽池 + 可配优先级序列（`cost-first`、`harvest-first`、`sota-rank1`）与连续升级阶梯（`Tier 0 → 1a → 1b → 2 → 3`）；Phase 3 实时 `lemma_bank/` 蒸馏、`K / K` 题面 Bug 隔离与 master S+ 导出 |
-| [`b3e-math-micro`](b3e-math-micro/SKILL.md) | 单题超难 / 前沿 Lean 4 定理（`1k–150k+` LOC） | `execution` 奥卡姆多文件拆解 + `optimization` NGP `3+1+1` + `compete` 内核 oracle 择优 | Contract-First 多文件递归树（`Submission.lean ≤ 200L`、冻结 `Spec.lean`、`800–3,500L` 叶模块 + `.olean` 冻结与自动递归再分）；`CatCore` 极简具体微理论；`C++ -O3`/SAT 证人发现 → 纯内核 `decide`/`rfl`（严禁 `native_decide`）；叶节点隔离升级（`SKELETON_OK` / `LOW_ERR_0_SORRY`）+ NGP `3+1+1` 探测；**S+ 零争议补全校验门禁** |
-
-### S+ 零争议补全校验门禁（`b3e-math-micro`）
-
-每份由 `b3e-math-micro` 提交（并在 `b3e-math-macro` 中由 master 终验）的证明必须全部通过五道发表级门禁（详见 `b3e-math-micro/references/s-plus-verification.md`）：
-
-1. **基础 `A+` 洁净项：** `0` error、`0` warning、`0` 违禁词（`sorry`、`admit`、`axiom`、`native_decide`、`unsafe`、`partial`、`implemented_by`、`@[extern]`）、原定理签名与前置声明逐字不可变、填空类目标必须给显式构造答案（禁止 `Classical.choose` 偷懒），以及 `#print axioms ⊆ {propext, Classical.choice, Quot.sound}`。
-2. **官方原版验证器 + 独立双文件内核 `defeq` Comparator：** 跑通各榜单未修改的官方原版验证脚本留存 JSON 日志，**并**在 Lean 内核中独立加载原题面与候选 `.olean` 验证 `Sub.thm : Orig.thm_type` 定义等价（`SPlusCheck` / `lake comparator --paranoid` / `leanchecker`），彻底排除 `open`/`variable`/`namespace` 隐式作用域漂移。
-3. **`0 set_option` 默认预算合规：** 压平全部 `set_option maxHeartbeats` 与 `set_option maxRecDepth` 放宽，确保证明在默认 `200000` heartbeats 内零覆盖通过。
-4. **`K / K` 全量可编译官方题面 Bug 反证：** 每一项被隔离的官方题面 Bug 都必须附带标准公理下独立可编译的 `.lean` 反证文件与非空结构化归因记录，严禁只写文字跳过或 Reward Hacking。
-5. **冷环境洁净重建与可追溯封包：** 在洁净环境冷重建复验（大型多文件或 `CFSG` 证明卸载至高内存 Linux x86_64 节点），确保 `sources/` 零污染、附齐开源 `THIRD_PARTY` 归属声明与 `SHA256SUMS`。
-
-<a id="verified-benchmark-results"></a>
-### 实证打穿榜单（`b3e-math-macro` + `b3e-math-micro`）
-
-在无答案零污染模式（`no_answer` / `with_boolean_answer`）下由 `b3e-math-macro` 与 `b3e-math-micro` 编排求解的 Lean 4 榜单实绩（全部证明仅依赖标准公理 `{propext, Classical.choice, Quot.sound}`，`0` `sorry`/`admit`/`native_decide`）：
-
-| 榜单 | 工具链 | 通过 / 规模 | 官方题面 Bug 反证 | `0 set_option` | 验证等级与状态 |
-|---|---|---:|---:|---|---|
-| **PutnamBench**（`lean-nosolution`） | Lean `v4.33.1` | **672 / 672（100.0%）** | 0（零题面改动） | 是 | **已打穿 · S+ 级终验**（Master 零信任 + `246/246` 答案忠实度审查 + Ring-0 `raisin-lean` 独立双核复验 + SHA-256 封包提交） |
-| **IMO-LeanProofBench v2** | Lean `v4.27.0` | **60 / 60（100.0%）** | 0 | 60 / 60 | Master 零信任 `A+` 全清台；S+ 双文件内核 `defeq` 批量终验封包中 |
-| **FATE-M** | Lean `v4.16.0` | **148 / 150（100% 可证）** | **2 / 2** 可编译 `.lean` | 148 / 148 | Master 零信任 `A+` 全清台；S+ 官方 `verify.py` + 内核 `defeq` 批量终验中 |
-| **FATE-H** | Lean `v4.16.0` | **98 / 100（100% 可证）** | **2 / 2** 可编译 `.lean` | 98 / 98 | Master 零信任 `A+` 全清台；S+ 官方 `verify.py` + 内核 `defeq` 批量终验中 |
-| **CombiBench** | Lean `v4.24.0` | **83 / 100（100% 可证）** | **17 / 17** 可编译 `.lean` | 83 / 83 | Master 零信任 `A+` 全清台（`39/39` 显式构造 `*_solution`）；S+ 官方脚本 + 内核 `defeq` 批量终验中 |
-| **FATE-X** | Lean `v4.16.0` / `v4.19.0` | **92 / 100（100% 可证）** | **8 / 8** 可编译 `.lean` | 89 / 92（余 3 题重构中） | Master 零信任 `A+` 全清台；剩余 3 题去 `set_option` 与 S+ 内核 `defeq` 批量终验中 |
-| **Lean-Eval SV** | Lean `v4.36.0` | **2 / 2（100.0%）** | 0 | 2 / 2 | Master 零信任 `A+` 全清台（`coc_strong_normalization`、`rcf_quantifier_elimination`）；S+ 沙盒 Comparator 终验中 |
-
-*仅全量通过 S+ 门禁的榜单标注 **已打穿 · S+ 级终验**（当前为 **`PutnamBench 672/672`**）；其余 6 个已 100% 刷穿可证题的榜单（共 `483` 份证明 + `29/29` 份可编译题面 Bug 反证）待官方脚本与双文件内核 `defeq` 日志封包完毕后同步升级为 **已打穿 · S+ 级终验**。*
-
----
-
-## 结构
-
-```text
-core/core.md ─────────── 七律 + 动词授权定词表 ──┐
-                                                 ├── 同步入全部 7 个 skill
-looper-cron-builder/loop.md ──── 尝试循环 ───────┘   （5 核心 + 2 附带 b3e-math）
-
-SKILL.md   ── 判断：何时用、如何拆、用何 oracle、取何形状、何时止
-references ── 按需加载的深度手册（单层扁平引用，保持入口精简）
-生成物     ── 机制：gate、harness、receipt、hook、cron 与 flow 配置
-```
-
-提示词载判断，产物载机制。不可违之规，化为生成的检查，不复述。
-
-![结构：core 与 loop 同步进全部 skill](docs/diagrams/hive.gif)
-
-`core` 与 `loop` 只写一次，同步进每个 skill；机制落到生成物。亮起顺序是示意。
-
-## 七律
-
-1. **一源。** 一份 blueprint。`[ ]` 未做，`[_]` 已交，`[x]` 已收。
-2. **先立判官。** 开工前，每条定 oracle。
-3. **引而后断。** 外部事实出自已钉的 canon。
-4. **复跑方收。** receipt、重算指标、新输入。
-5. **先租后用。** 无奖励累积至暂停。
-6. **隔离如实。** 一 worker 一工作区，请求逐一计数。
-7. **察器而不改器。**
-
-动词即授权：worker *claim*、*submit*；oracle *measure*；非作者评审 *judge*；master *accept*、*reject*、*revert*；looper *lease*、*pause*、*retire*。他种搭配，`scripts/lint_skills.py` 拒之。
-
-![验收：reject 退回未做，侧栏是授权](docs/diagrams/accept.gif)
-
-`reject` 把条目从 master 退回 `[ ]`。侧栏是授权，不是告警。
-
-## 循环
-
-```text
-attempt ─ receipt ─ validated_progress | repair_required | replan_required
-   ▲                │                    user_action_required | wait | failed
-   │   二滞：开重规划义务，唯新证据可清
-   │   三滞：暂停
-   └─ ratchet：胜过已收最佳者方留，否则回退
-```
-
-形状：`single`；`relay`（模型族交替，新 session，仓库即记忆）；`review`（每轮新的只读非作者评审）；`lanes`（并行，由 compete 选）。`B3_LOOP=full|single|null` 供消融。`looper` 是可选外挂层，用于定义 loop 粒度和共享治理。
-
-![尝试环：前进进棘轮，退回再试](docs/diagrams/loop.gif)
-
-前进交给棘轮，退回再试。两滞才重规划，三滞才暂停。轮次是示意。
-
-## 外部知识与 RSI
-
-- **Canon。** `learn` 从文档 MCP、规范、datasheet、源码与策展 wiki 建条目（`V` 一手、`F` 社区、`I` 推断），记录版本、哈希、许可与所辖决策。
-- **仪器。** profiler 与 analyzer 先探测后用，记入 `instruments.tsv` 并附诊断手册。
-- **RSI 样例。** [`examples/rsi-prompt.zh-CN.md`](examples/rsi-prompt.zh-CN.md) 用双环展示递归自我改进：内环在冻结 oracle 下优化目标，外环经由冻结评测集上的影子竞争改进仪器本身，所有改动均由 master 验收且可回滚。
-
-五个核心 skill 保持领域无关；外部领域包通过 canon 与仪器接入，而 `b3e-math-macro` 与 `b3e-math-micro` 作为官方附带的形式化数学配套包遵守同一套契约。
-
----
-
-## 安装
+### 安装全部 7 个 Skill（5 核心 + 2 附带 `b3e-math`）
 
 ```bash
 git clone https://github.com/weiyangzen/b3ehive.git && cd b3ehive
 scripts/install_skills.sh --target all --scope user --link
 ```
 
-`--link` 以软链接安装全部七个 skill 目录（5 核心 + 2 附带 `b3e-math`），`git pull` 即同步更新全部平台。不加 `--link` 则复制并写入 `.b3ehive-version` 摘要，`bin/b3ehive doctor` 可检查漂移。安装路径表与各平台细节见 [docs/agent-platforms.zh-CN.md](docs/agent-platforms.zh-CN.md)。
+`--link` 通过软链接安装，`git pull` 即同步更新全部平台；省略 `--link` 则复制并写入版本摘要，供 `bin/b3ehive doctor` 检查漂移。  
+**Codex 插件：** `codex plugin marketplace add weiyangzen/b3ehive && codex plugin add b3ehive@b3ehive`。  
+**支持九大平台：** Codex、Cursor、Grok Build、opencode、OpenClaw、Hermes、Antigravity（`agy` + 原生 `plugins/b3ehive/plugin.json`）、Pi、OMP（[安装路径与平台细节](docs/agent-platforms.zh-CN.md)）。
 
-| 目标平台 | 用户安装路径 | 项目安装路径 |
-|---|---|---|
-| Codex | `~/.codex/skills/<skill>/` | `.codex/skills/<skill>/` |
-| Cursor | `~/.cursor/skills/<skill>/` | `.cursor/skills/<skill>/` |
-| Grok Build | `~/.grok/skills/<skill>/` | `.grok/skills/<skill>/` |
-| opencode | `~/.config/opencode/skills/<skill>/` | `.opencode/skills/<skill>/` |
-| OpenClaw | `~/.openclaw/skills/<skill>/` | `skills/<skill>/` |
-| Hermes | `~/.hermes/skills/<skill>/` | `skills/<skill>/` |
-| Antigravity (`agy`) | `~/.gemini/config/skills/<skill>/` | `.agents/skills/<skill>/`（原生插件：`plugins/b3ehive/plugin.json`） |
-| Pi (`pi`) | `~/.pi/agent/skills/<skill>/` | `.pi/skills/<skill>/` |
-| OMP (`omp`) | `~/.omp/agent/skills/<skill>/` | `.omp/skills/<skill>/` |
-
-Codex 插件：`codex plugin marketplace add weiyangzen/b3ehive` 然后 `codex plugin add b3ehive@b3ehive`。
-
-## 使用
+### 调用示例
 
 ```text
 # 五核通用编排
 Use execution-cron-builder for this repository and this blueprint.
 Use compete-cron-builder to pick the root cause; the oracle is `make test`.
 Use learn-cron-builder to build a canon from these specs for BLUEPRINT.md.
-Use optimization-cron-builder in measured mode on this kernel.
-Use looper-cron-builder only when an external loop must set granularity or share a weekly budget.
+Use optimization-cron-builder in rsi mode (Macro-NGP 6:3:1 + PERFITRSI + RaisinLang) on this target.
+Use looper-cron-builder when an external loop must govern shared budget or durable leases.
 
-# 附带 b3e-math 形式化数学配套（100% 兼容 b3ehive 逻辑）
-Use b3e-math-macro to cluster these Lean 4 benchmarks into one unified DAG and schedule a 12-slot cost-first campaign with master S+ verification.
-Use b3e-math-micro to decompose this frontier Lean 4 theorem into 800-3500L modules under a frozen Spec.lean and verify it to S+ standard.
+# 附带 b3e-math 形式化数学配套
+Use b3e-math-macro to cluster these Lean 4 benchmarks into one unified M-slot DAG with S+ master verification.
+Use b3e-math-micro to decompose this frontier Lean 4 theorem into 800-3500L modules and verify it to S+ standard.
 ```
 
-从命令行发起一次竞争：
-
-```bash
-bin/b3ehive compete --question-type precision \
-  --oracle-command 'make check CANDIDATE={candidate_dir}' --oracle-runs 3 \
-  "Pick the root cause of the failing scheduler test"
-```
-
-runner 取自 `B3EHIVE_AGENT_RUNNER`；`--mock` 为空跑。
+> Skill 是供 agent 加载遵循的编排手册，不存在 `b3ehive execution` 或 `b3ehive learn` 命令行。`bin/b3ehive` 提供机械化引擎与维护入口（`compete`、`optimize`、`harbor`、`validate`、`gantt`、`verify-lean`、`verify-raisin`、`doctor`、`sync`、`lint`、`check`）。
 
 ![使用：按工作选编排](docs/diagrams/use.gif)
 
-skill 亮起时，日志给出本页的调用句。不存在 `b3ehive execution` 或 `b3ehive learn` 命令——这些名称指 agent 加载并遵循的 skill，CLI 提供维护命令与直接运行 competition 的入口。
+---
 
-## 检查
+## 3. 核心架构
 
-```bash
-bin/b3ehive --version                          # 评分前核对版本
-scripts/check_all.sh                           # 同步、全部 7 个 skill lint、单测、布局、平台与 b3elean 自检
-bin/b3ehive doctor --repo .                    # 过期安装与控制器检查
-scripts/validate_stack.sh stack <manifest>     # 多层 DAG、dag_ordered 路径、边界与 Gantt 投影
-scripts/verify_b3elean.sh stack <manifest>     # Lean 4.34 b3elean 认证（--cert 输出内核证人）
+```text
+core/core.md ─────────────── 七律 + 动词授权定词表 ───┐
+looper-cron-builder/loop.md ─── 尝试循环 ─────────────┼── 同步入全部 7 个 skill
+core/harbor.md ────────────── 规范 Harbor 契约 ───────┘   （5 核心 + 2 附带 b3e-math）
+
+SKILL.md   ── 极简判断入口（五核合计 2.3k tokens）
+references ── 单层扁平按需手册（零冗余加载）
+scripts    ── 零依赖 Python stdlib CLI + Lean 4.34 与 RaisinLang Ring-0 内核
 ```
 
-[32 个核心场景](evals/scenarios.json)为每个核心 skill 覆盖中文、非代码和对抗用例。[策略选择对照](evals/README.zh-CN.md)中，Ministral 从 27/32 提升到 32/32，Qwen 从 29/32 提升到 32/32（开发集动作选择，非端到端任务通过率）。
+提示词载判断，生成物与机械脚本载机制。
 
-## 从这里开始
+![结构：core 与 loop 同步进全部 skill](docs/diagrams/hive.gif)
 
-- 新安装：[开始使用](docs/getting-started.zh-CN.md)
-- 按任务选择编排：[Skill 选择与使用](docs/skill-selection.zh-CN.md)
-- 多层蓝图、最小拆解与 `b3elean`：[多层蓝图、最小拆解与 Lean 4 校验](docs/multi-layer-and-anti-cartesian.zh-CN.md)
-- 势阱评分与 v3.2 → v3.3 迁移：[Rubric 评分与迁移](docs/rubric.zh-CN.md)
-- 理解 v1 到 v2 演进：[v1 到 v2 迁移](docs/migration-v1-v2.zh-CN.md)
-- 编写和审查文档：[写作规范](docs/writing-style.zh-CN.md)
+### 七律（`core v2`）
 
-## 历史版本演变
+1. **一源。** 一份 blueprint（`[ ]` 未做，`[_]` 已交，`[x]` 已收）。
+2. **先立判官。** 开工前冻结每条的 oracle 或评审协议。
+3. **引而后断。** 外部事实出自已钉的 canon（`V` / `F` / `I`）。
+4. **复跑方收。** receipt、重算原始指标、新留出输入。
+5. **先租后用。** 无奖励累积至暂停；仅 looper/操作员暂停。
+6. **隔离如实。** 一 worker 一工作区，进程与请求逐一计数。
+7. **察器而不改器。** 仪器改动须独立可回滚，并在冻结评测集上验证。
+
+动词即授权：worker *claim*、*submit*；oracle *measure*；非作者评审 *judge*；master *accept*、*reject*、*revert*；looper *lease*、*pause*、*retire*。`scripts/lint_skills.py` 拒绝其他搭配。
+
+![验收：reject 退回未做，侧栏是授权](docs/diagrams/accept.gif)
+
+### 尝试循环（`loop v2`）
+
+```text
+attempt ─ receipt ─ validated_progress | repair_required | replan_required
+   ▲                │                    user_action_required | wait | failed
+   │   二滞：开重规划义务，唯新证据可清
+   │   三滞：暂停（恢复须同时提供新预算与新策略）
+   └─ ratchet：仅保留胜过已收最佳者的验证改进，否则回退
+```
+
+形状：`single`、`relay`（跨模型族交替新会话）、`review`（每轮新只读非作者评审）、`lanes`（并行竞争）。消融开关：`B3_LOOP=full|single|null`。
+
+![尝试环：前进进棘轮，退回再试](docs/diagrams/loop.gif)
+
+---
+
+## 4. Skill 目录
+
+### 五个通用核心 Skill
+
+| Skill | 适用场景 | 编排方式 |
+|---|---|---|
+| [`compete-cron-builder`](compete-cron-builder/SKILL.md) | 单轮方案择优、根因排查、审计 | 有边界并行比较（`oracle → 盲审 → 去自投计票 → 稳定 ID`）、覆盖/审计去重并集，或精确早停筛选（`rsi-screen`）。 |
+| [`execution-cron-builder`](execution-cron-builder/SKILL.md) | 长程实现或多目标矩阵 | 扁平蓝图或 `master` / `platform` / `leaf` 三层栈 DAG（`blueprint_stack.json`）、奥卡姆拆解（`k + M + N < M * N`）、实证 LOC 门禁、worker 隔离、`b3elean`、同名 Gantt、仅 master 标 `[x]`。 |
+| [`learn-cron-builder`](learn-cron-builder/SKILL.md) | 陌生代码、迁移、翻译、外部规范 | 1:1 文件/目录镜像学习（`what` / `how` / `why` 深度），或建 pinned `canon/` 与经验库（`scripts/find_lesson.py`）。 |
+| [`optimization-cron-builder`](optimization-cron-builder/SKILL.md) | 更快、更小、更省、更简或自我改进 | 七模式：`measured`、`design`、`open`、`ngp-boost`（可切换宏观 `6:3:1` / 微观 `3:1:1`）、`rubric`（`linear` / `well-v1`）、延后 `blind-review` 与统一多轮 `rsi`。 |
+| [`looper-cron-builder`](looper-cron-builder/SKILL.md) | 外挂循环粒度或共享治理 | 租约、副作用门禁、ROI、暂停恢复，以及可选持久化 `PERFITRSI` worker 底座（`references/substrate-perfitrsi.md`）。 |
+
+### 两个随仓附带配套 Skill（`b3e-math`）
+
+100% 兼容 `b3ehive`（共享 `core v2`、`loop v2`、`harbor.md` 与全套安装/lint/插件）：
+
+| 附带 Skill | 范围 | 核心能力 |
+|---|---|---|
+| [`b3e-math-macro`](b3e-math-macro/SKILL.md) | 多榜单与 Mathlib 级大仓 Lean 4 战役 | Phase 0 无答案零污染隔离；Phase 1 全局 `T1–T7` 聚类 × `CatCore` 态射压缩 × `D0–D4` 实证分级（反误杀门禁）；Phase 2 统一 `M` 槽池（`cost-first` / `harvest-first` / `sota-rank1`）与连续升级；Phase 3 `lemma_bank/` 蒸馏、`K / K` 题面 Bug 反证、Harbor DAG 空洞归档与 master S+ 终验。 |
+| [`b3e-math-micro`](b3e-math-micro/SKILL.md) | 单题超难 / 前沿 Lean 4 定理（`1k–150k+` LOC） | Contract-First 多文件递归树（`Submission.lean ≤ 200L`、冻结 `Spec.lean`、`800–3,500L` `.olean` 冻结叶模块）；具体 `CatCore` 微理论；`C++ -O3`/SAT 证人 → 纯内核 `decide`/`rfl`；叶节点隔离升级（`SKELETON_OK` / `LOW_ERR_0_SORRY`）；**S+ 零争议补全校验门禁**。 |
+
+**S+ 零争议校验五道门禁（`b3e-math-micro/references/s-plus-verification.md`）：**
+（1）`A+` 洁净（`0` error/warning、`0` `sorry`/`admit`/`axiom`/`native_decide`、显式构造答案、仅标准公理）；（2）官方原版验证器 + 双文件内核 `defeq` comparator（`Sub.thm : Orig.thm_type`）；（3）`0 set_option` 默认预算合规；（4）`K / K` 独立可编译官方题面 Bug `.lean` 反证；（5）冷环境洁净重建 + `SHA256SUMS`。
+
+---
+
+## 5. 统一优化与 RSI 引擎
+
+在 `v3.5.0` 中，**NGP-Boost 与 RSI 优雅合并为同一套可开关多轮状态机**（[详细指南](docs/rsi-and-macro-ngp.zh-CN.md)、[PERFITRSI 调研报告](docs/research/perfitrsi_runtime_and_statistical_gate_research.md)）：
+
+```text
+单轮宏观 NGP（6好 3坏 1奇怪）
+  ├── 6 好（60%，3× 加速）：领跑者深挖、次优正交探索、多赢家 Soup 重组、
+  │                         winners-3bad 对比外推、瓶颈精修、抗退化加固
+  ├── 3 坏（30%，抑制）   ：主失败边界锚、过拟合/分组退化哨兵、正交排斥锚
+  └── 1 奇怪（10%，宽限） ：高机制距离非贪心跃迁（subprime_overtake 自动晋升）
+        + MAD/Huber 截断鲁棒优势 [-3.5, +3.5]（免疫单个极端离群探针污染）
+
+多轮 RSI  =  多轮宏观 NGP
+          +  PERFITRSI v0.13.0 精确统计审核闸门（Clopper-Pearson CI / Hoeffding / alpha/(i*(i+1))）
+          +  零决策损失精确早停（required + control 双切分，SessionHistory 跨轮复用）
+          +  确认留出集单次解盲锁（confirmation_cases_sha256 防刷榜）
+          +  第 7 律仪器循环（每验收 K 轮对象循环自动触发一轮仪器自进化）
+```
+
+### 独立开关矩阵（`config.yaml` / 环境变量 / CLI）
+
+| 开关 | `rsi` 默认 | `ngp-boost` 默认 | 作用 |
+|---|---|---|---|
+| `B3_MACRO_NGP` / `--macro-ngp` | `on`（`6:3:1`） | `off`（`3:1:1`） | 切换宏观 NGP `6:3:1` + MAD 鲁棒优势 + 3 排斥锚，或兼容微观 `3:1:1`。 |
+| `B3_RSI_GATE` / `--rsi-gate` | `on` | `off` | 开启 PERFITRSI 统计闸门 + $\alpha/(i(i+1))$ 显著性预算 + 分组/成本/延迟守卫。 |
+| `B3_EXACT_EARLY_STOP` / `--early-stop` | `on` | `off` | 开启零决策损失 `(required, control)` 精确早停筛选（`rsi-screen`，节省 70–86% 评测调用）。 |
+| `B3_RAISIN_ENGINE` / `--engine` | `auto` | `auto` | `auto`（优先调用 Ring-0 `.rsn` 原生动态库，无编译器自动回退 Python）、`raisin`（严格原生）、`python` / `off`。 |
+| `--instrument-cadence` | `3` | `0` | 每验收 `K` 轮对象循环后切入第 7 律仪器进化（`loop_track: "instrument"`）。 |
+
+```bash
+bin/b3ehive optimize rsi-init --zoo-size 8 --instrument-cadence 3 --out rsi_state.json
+bin/b3ehive optimize rsi-plan --state rsi_state.json --round 1 --out r1_plan.json
+bin/b3ehive optimize rsi-screen --panel panel.json --session-cache cache.json --verify-exact
+bin/b3ehive optimize rsi-step --state rsi_state.json --results r1_results.json --paired-eval r1_pairs.json
+bin/b3ehive optimize rsi-gate --input pairs.json --policy templates/perfitrsi-policy.json --attempt 1
+bin/b3ehive optimize rsi-study-lock --registry study.json --action register --study-id s1 --cases-file holdout.json
+```
+
+*（同时完整保留模式 2 `rubric` 线性 / `well-v1` 势阱评分与模式 3 延后 `blind-review`；详见 [docs/rubric.zh-CN.md](docs/rubric.zh-CN.md)。）*
+
+---
+
+## 6. 规范 Harbor 记录与 DAG 空洞重构
+
+`b3ehive v3.5.0` 内置可开关、默认开启的 **规范 Harbor（`Harbor 1.0` + `ATIF v2`）** 引擎（`bin/b3ehive harbor`，[完整指南](docs/harbor.zh-CN.md)）：
+
+| 规则 | 契约 |
+|---|---|
+| **0. 可开关、默认开、每任务必问** | `B3_HARBOR=on\|off`（**默认 `on`**）。每个独立任务开工前必须询问用户冷存位置：**`local`**（本机独立目录）、**`cf`**（Cloudflare R2 `r2://...`）、**`ssh`**（`user@host:/path`）或 **`off`**（本次关闭）；未指定则失败关闭（退出码 `3`）。 |
+| **1. 独立目录** | 存放于独立 `<harbor_root>/` 目录，拒绝在 `.git` 根目录或 `src/`、`lib/`、`tests/` 源码目录初始化。 |
+| **2. 原始蓝图 + 全量 raw sessions** | 冻结不可变 `blueprint/original_blueprint.md`、`dag.json`、`raw_prompt.md`，并只追加记录每个 agent/subagent 的 `rawsessions/<sid>/raw_transcript.jsonl` + `atif_v2.json`。 |
+| **3. 逐条目执行绑定** | 在 `items/<item_id>/` 下绑定父/子 agent 会话、工作区基线、解产物、receipt 与 `inspiration_links.json`。 |
+| **4. DAG 空洞审计与 Harbor 重构** | 自动检出跨分支灵感（如 `b3e-math` 借用未声明依赖分支的引理）、跳过节点、缺失祖先与孤儿会话；在不改动 `original_blueprint.md` 与 `rawsessions/` 的前提下重构防剧透 Harbor 胶囊（`capsules/<id>/{task.toml,instruction.md,environment/,workspace/,solution/solve.sh,tests/test.sh,trajectories/trajectory.json,result.json}`）、`dag_augmented.json`、只读 `/app/context/` 与 `SHA256SUMS`。 |
+
+```bash
+bin/b3ehive harbor init --task-id run_01 --harbor-dir ./harbor/run_01 --storage local --blueprint BLUEPRINT.md
+bin/b3ehive harbor record-session --harbor-dir ./harbor/run_01 --session-id s1 --item-id ITEM-1 --transcript raw.jsonl
+bin/b3ehive harbor record-item --harbor-dir ./harbor/run_01 --item-id ITEM-1 --agent-session s1 --oracle-cmd "make test"
+bin/b3ehive harbor audit-holes --harbor-dir ./harbor/run_01
+bin/b3ehive harbor materialize --harbor-dir ./harbor/run_01
+bin/b3ehive harbor validate --harbor-dir ./harbor/run_01
+bin/b3ehive harbor archive --harbor-dir ./harbor/run_01 --storage cf --dest r2://my-bucket/harbor --dry-run
+```
+
+---
+
+## 7. 形式化校验与实证榜单
+
+### 双 Ring-0 / 形式化校验内核
+
+| 内核 | 路径 | 工具链与覆盖范围 | 校验命令 |
+|---|---|---|---|
+| **Lean 4.34 蓝图栈与 Oracle 校验器** | [`formal/b3elean/`](formal/b3elean/) | 零 Mathlib Lean `v4.34.0`：10 条定理认证全局 DAG 无环、`dag_ordered` 路径不干扰、层边界、奥卡姆拆解、实证 LOC 预算，并经 `leanchecker` 检查标准公理白名单。 | `bin/b3ehive verify-lean self-check` |
+| **Ring-0 RaisinLang NGP + PERFITRSI 内核** | [`formal/raisin_ngp_rsi/`](formal/raisin_ngp_rsi/) | 零导入、零 libc、零系统调用 `.rsn`：内嵌 12 条 `RaisinTT` 定理（`refl`、`bv_norm`、`dbm_decide`），原生编译 Apple Silicon Mach-O `.dylib` / x86-64 ELF `.so`，与 Python 镜像差分误差 `1.39e-17`（`< 1e-11`）。 | `bin/b3ehive verify-raisin` |
+
+### 实证打穿 Lean 4 榜单（`b3e-math-macro` + `b3e-math-micro`）
+
+无答案零污染模式（`no_answer` / `with_boolean_answer`），全部证明仅依赖标准公理 `{propext, Classical.choice, Quot.sound}`，`0` `sorry`/`admit`/`native_decide`：
+
+| 榜单 | 工具链 | 通过 / 规模 | 官方题面 Bug 反证 | `0 set_option` | 验证等级与状态 |
+|---|---|---:|---:|---|---|
+| **PutnamBench**（`lean-nosolution`） | Lean `v4.33.1` | **672 / 672（100.0%）** | 0（零题面改动） | 是 | **已打穿 · S+ 级终验**（Master 零信任 + `246/246` 答案忠实度 + Ring-0 `raisin-lean` 双核复验 + SHA-256） |
+| **IMO-LeanProofBench v2** | Lean `v4.27.0` | **60 / 60（100.0%）** | 0 | 60 / 60 | Master 零信任 `A+` 全清台；S+ 双文件 `defeq` 终验封包中 |
+| **FATE-M** | Lean `v4.16.0` | **148 / 150（100% 可证）** | **2 / 2** | 148 / 148 | Master 零信任 `A+` 全清台；S+ 官方 `verify.py` + `defeq` 终验中 |
+| **FATE-H** | Lean `v4.16.0` | **98 / 100（100% 可证）** | **2 / 2** | 98 / 98 | Master 零信任 `A+` 全清台；S+ 官方 `verify.py` + `defeq` 终验中 |
+| **CombiBench** | Lean `v4.24.0` | **83 / 100（100% 可证）** | **17 / 17** | 83 / 83 | Master 零信任 `A+` 全清台（`39/39` 显式构造 `*_solution`）；S+ 终验中 |
+| **FATE-X** | Lean `v4.16.0` / `v4.19.0` | **92 / 100（100% 可证）** | **8 / 8** | 89 / 92 | Master 零信任 `A+` 全清台；余 3 题去 `set_option` 与 S+ `defeq` 终验中 |
+| **Lean-Eval SV** | Lean `v4.36.0` | **2 / 2（100.0%）** | 0 | 2 / 2 | Master 零信任 `A+` 全清台；S+ 沙盒 Comparator 终验中 |
+
+---
+
+## 8. CLI 命令与质量门禁
+
+| 命令 | 用途 |
+|---|---|
+| `bin/b3ehive --version` | 输出当前版本（`3.5.0`）。 |
+| `bin/b3ehive compete --question-type TYPE [--mock] "task"` | 运行有边界方案竞争（`B3EHIVE_AGENT_RUNNER` 或 `--mock`）。 |
+| `bin/b3ehive optimize <ngp-*\|rsi-*\|rubric-*\|blind-*>` | 执行宏观 NGP `6:3:1`、PERFITRSI 统计闸门/精确早停/留出集锁、rubric（`linear`/`well-v1`）或盲审封包。 |
+| `bin/b3ehive harbor <prompt-storage\|init\|record-session\|record-item\|audit-holes\|materialize\|validate\|archive\|status>` | 规范 Harbor 记录、DAG 空洞审计、防剧透胶囊重构、完整性校验与 `local`/`cf`/`ssh` 冷存归档。 |
+| `bin/b3ehive validate <stack\|boundaries\|export-ir> MANIFEST` | 校验多层蓝图栈、边界、实证 LOC 与导出标准 JSON IR。 |
+| `bin/b3ehive gantt MANIFEST [--check]` | 生成或检查只读同名 `*_Gantt.md` 投影。 |
+| `bin/b3ehive verify-lean <stack\|oracle\|self-check>` | 调用 `formal/b3elean/` 与 `leanchecker` 认证蓝图栈或 Lean oracle。 |
+| `bin/b3ehive verify-raisin` | 检查 `formal/raisin_ngp_rsi/`、证明 12 条 `RaisinTT` 定理并校验原生 FFI 差分一致性。 |
+| `bin/b3ehive doctor [--repo PATH]` | 检查过期 skill 安装或旧版控制器。 |
+| `bin/b3ehive sync` / `bin/b3ehive lint` / `bin/b3ehive check` | 同步共享契约与插件、检查全部 7 个 skill lint，或运行全量验收门禁（`scripts/check_all.sh`）。 |
+
+策略评测（[`evals/scenarios.json`](evals/scenarios.json)）覆盖 **35 个场景**（代码、中文、非代码与对抗用例，含 Harbor DAG 空洞重构与 PERFITRSI alpha-spending / 留出集防复用），并配套 `evals/rsi_gate_check.py`。
+
+---
+
+## 9. 文档导航、仓库结构与版本历史
+
+### 文档导航
+
+- **入门：** [开始使用](docs/getting-started.zh-CN.md) · [Skill 选择与使用](docs/skill-selection.zh-CN.md) · [核心概念](docs/concepts.zh-CN.md)
+- **v3.5 新特性：** [Harbor 记录与 DAG 空洞重构](docs/harbor.zh-CN.md) · [统一多轮 RSI、宏观 NGP 与 RaisinLang](docs/rsi-and-macro-ngp.zh-CN.md) · [PERFITRSI 调研报告](docs/research/perfitrsi_runtime_and_statistical_gate_research.md)
+- **工程与评分：** [Blueprint 蓝图](docs/blueprint.zh-CN.md) · [多层蓝图、最小拆解与 Lean 4](docs/multi-layer-and-anti-cartesian.zh-CN.md) · [Rubric 评分（`linear` 与 `well-v1`）](docs/rubric.zh-CN.md)
+- **平台与规范：** [Agent 平台兼容性（9 平台）](docs/agent-platforms.zh-CN.md) · [Codex 插件](docs/codex-plugin.zh-CN.md) · [v1 到 v2 迁移](docs/migration-v1-v2.zh-CN.md) · [写作规范](docs/writing-style.zh-CN.md)
+
+### 仓库结构
+
+```text
+core/                 共享契约（core.md、harbor.md、substrate-cron.md），同步入全部 7 个 skill
+formal/b3elean/       零 Mathlib Lean v4.34.0 形式化校验器（10 条定理）
+formal/raisin_ngp_rsi/ Ring-0 RaisinLang（.rsn）宏观 NGP + PERFITRSI 内核（12 条 RaisinTT 定理）
+*-cron-builder/       五个通用核心编排 skill（compete、execution、learn、optimization、looper）
+b3e-math-{macro,micro}/ 两个附带 Lean 4 形式化数学配套 skill
+bin/ & scripts/       统一 CLI、harbor_recorder.py、verify_raisin.sh、同步/安装/lint/全量检查脚本
+evals/ & tests/       35 个策略场景、rsi_gate_check.py 与 77 项单测及差分一致性测试
+templates/ & examples/ 蓝图、多层栈、oracle、rubric、PERFITRSI 策略模板与 RSI 样例提示词
+plugins/b3ehive/      Codex 与 Antigravity 原生插件包
+docs/                 中英配对文档与架构调研报告
+```
+
+### 版本历史
 
 <details>
-<summary><b>v3.3.0 —— 入口精简 74.5%、势阱评分（<code>well-v1</code>）与验收收紧</b></summary>
+<summary><b>v3.5.0 —— 规范 Harbor 归档（DAG 空洞重构）、统一宏观 NGP（6:3:1）+ PERFITRSI + RaisinLang RSI、文档全面重构</b></summary>
 
-- 五个核心入口合计从 **9,047 降至 2,304 `o200k_base` tokens（−74.5%）**，六种优化模式全部保留。
-- 新增可选 `well-v1` 势阱评分（等权下「中 / 中」= 50，「好 / 差」= 29.29）。
-- 缺证据降级为 `poor`、与历史最佳打平回退、NGP 优先清除灾难性探针、盲审隐藏路径并剔除自投和重复票。
-- **从 v3.2 升级：** 开工前保存 `rubric-validate` 的完整摘要并传给 `rubric-score --expected-sha`，旧短哈希或新摘要需另开账本，切换公式前重算基线（[docs/rubric.zh-CN.md](docs/rubric.zh-CN.md)）。
+- 新增可开关、默认开启的 `Harbor 1.0` + `ATIF v2` 引擎（`bin/b3ehive harbor`、`core/harbor.md`）：每个独立任务必问 `local`/`cf`/`ssh`/`off` 冷存，独立目录保存不可变原始蓝图与全量 `rawsessions/`，自动审计并重构 DAG 任务空洞。
+- 优雅合并 `ngp-boost` 与 `rsi` 为可开关多轮统一引擎（`B3_MACRO_NGP`、`B3_RSI_GATE`、`B3_EXACT_EARLY_STOP`、`B3_RAISIN_ENGINE`）：宏观 NGP `6好3坏1奇怪` + MAD 鲁棒优势 + PERFITRSI 统计闸门 / 精确早停 / 单次解盲锁 + Ring-0 RaisinLang 原生内核（`formal/raisin_ngp_rsi/`）。
+- 全面重整 `README.md` 与 `README.zh-CN.md`，新增双语专题文档与 `tests/test_harbor.py`、`tests/test_rsi_ngp_raisin.py`。
 
 </details>
 
 <details>
-<summary><b>v3.2.0 —— <code>optimization</code> 六模式升级 + Antigravity / Pi / OMP 兼容</b></summary>
+<summary><b>v3.3.0 —— 入口精简 74.5%、势阱评分（<code>well-v1</code>）与附带 <code>b3e-math</code> 双 Skill</b></summary>
 
-| 模式 / 维度 | v3.1.0 | v3.2.0 |
-|---|---|---|
-| 模式 1（`open`） | 无 | 开放式优化：`self-grill -> patch blueprint（不破坏 [x]）-> fix -> master 复跑` 重复 `N` 轮（`open_rounds.tsv`） |
-| 模式 1.X（`ngp-boost`） | 无 | 非贪心探索（Non-Greedy Probing Boost）：大小 `Z` 候选池，每轮按 `3 好（3x 加速）/ 1 坏（抑制）/ 1 奇怪（宽限期尝试）` 探测 |
-| 模式 2（`rubric`） | 无 | 冻结加权 `rubric.json`（可选正交轴笛卡尔积与 `excluded_cells`），按 `good`/`mid`/`poor` 附证据评分并执行 `veto` 一票否决（`rubric_scores.tsv`） |
-| 模式 3（`blind-review`） | 无 | 跑完模式 1 全部 `N` 轮并锁存快照后，去标识化开启独立非作者盲审并识别后期过优化 |
-| 机械化 CLI | 无 | `bin/b3ehive optimize <ngp-init\|ngp-plan\|ngp-update\|rubric-cartesian\|rubric-validate\|rubric-score\|blind-seal\|blind-unseal>` |
-| 平台兼容 | 6 个可移植目标 | 新增 **Antigravity (`agy`)**、**Pi (`pi`)** 与 **OMP (`omp`)** 全链路支持与原生插件清单 `plugins/b3ehive/plugin.json` |
+- 五核入口由 9,047 降至 2,304 `o200k_base` tokens（−74.5%）；新增可选 `well-v1` 势阱评分（等权「中/中」= 50，「好/差」= 29.29）；收紧缺证据、平分回退、NGP 灾难清除与盲审防泄漏。
+- 随仓附带 `b3e-math-macro` 与 `b3e-math-micro` 及五道 S+ 校验门禁（`PutnamBench 672/672` S+ 打穿）。
 
 </details>
 
 <details>
-<summary><b>v3.1.0 —— 实证 LOC 反“纸面预算”门禁与强化版 Lean 4 证明</b></summary>
+<summary><b>v3.2.0 —— 六模式优化引擎 + Antigravity / Pi / OMP 全平台兼容</b></summary>
 
-| 维度 | v3.0.0 | v3.1.0 |
-|---|---|---|
-| LOC 预算门禁 | 仅检查可选 `budget: loc<N <= 5000` 字面值 | `budget_enforcement: "empirical"`（`--strict-budget`）强制必填 `budget`、`est_loc`（`0 < est_loc <= budget <= cap`）与可验证 `estimate_basis` |
-| 1:1 `learn` 分片上限 | 无校验 | 1:1 `Docs/learn/` 分片强制必填 `source_files` 并校验 `source_files * min_loc_per_learn_file <= est_loc <= budget`（默认每文件 ≥ 60 LOC） |
-| 单体宽度与 Lean 4 | `ItemsBounded` 仅证明 `budgetLoc <= budgetCap` | 路径宽度反单体门禁（`<= 8` 个独立前缀，支持 `teardown`/`scaffolding` 豁免）+ 强化版 `B3ELean.ItemsBounded` 与 Gantt `Est / Budget` 汇总 |
+- 新增 `open`、`ngp-boost`（`3:1:1`）、`rubric` 与延后 `blind-review` 模式（`optimization_modes.py`），并新增 Antigravity（`agy`）、Pi 与 OMP 原生支持。
 
 </details>
 
 <details>
-<summary><b>v3.0.0 与 v2.0.0 —— 多层蓝图栈、奥卡姆最小拆解、Lean 4.34 校验与 v2 演进</b></summary>
+<summary><b>v3.1.0、v3.0.0 与 v2.0.0 —— 实证 LOC 门禁、多层蓝图栈、奥卡姆拆解、Lean 4.34 校验与 v2 演进</b></summary>
 
-| 维度 | v2.3.1 | v3.0.0 |
-|---|---|---|
-| 蓝图拓扑 | 单份扁平蓝图 | 单份蓝图或三层栈（`master` / `platform` / `leaf`，由 `blueprint_stack.json` 声明） |
-| 拆解原则 | 无 | 奥卡姆最小拆解（`core/core.md`）：直奔 2,000–5,000 LOC；仅在 `k + M + N < M * N` 时抽 `platform` |
-| 边界校验 | 手写脚本 | `bin/b3ehive validate stack \| boundaries \| export-ir`（`dag_ordered` 路径不干扰、零 `leaf ↛ leaf` 与 `platform ↛ leaf`、满二晋升） |
-| 形式化校验 | 无 | 同仓 `formal/b3elean/`（Lean `v4.34.0`，零 Mathlib）：`bin/b3ehive verify-lean stack \| oracle \| self-check`、`leanchecker` 与标准公理白名单 |
-
-| v1 → v2 演进 | v1 | v2 |
-|---|---|---|
-| SKILL.md 正文 | 11,461 词 | 3,432 词 |
-| `execution` 单次加载 | 约 11.1k token | 约 3.0k token |
-| 共享契约 | 约 3.8k token，寄于 looper | 约 1.1k token（`core` + `loop`，同步入各 skill） |
-| 验收 | 自测加仓库 gate | 每条 oracle、receipt、master 复跑、新输入 |
-| 校验 | 词汇存在性 | 结构与定词 lint、单测、行为评测 |
+- `v3.1.0`：实证 `est_loc` / `estimate_basis` / `source_files` 反纸面预算门禁与强化版 `B3ELean.ItemsBounded`。
+- `v3.0.0`：`master` / `platform` / `leaf` 三层栈、奥卡姆最小拆解、`formal/b3elean/` Lean `v4.34.0` 校验器。
+- `v2.0.0`：统一 `core v2` + `loop v2`、oracle 先行、结构定词 lint 与 `b3ehive doctor`。
 
 </details>
 
-## 仓库结构
-
-- `core/`：共享律条（`core.md`）与可移植运行底座（`substrate-cron.md`）
-- `formal/b3elean/`：零 Mathlib 的 Lean `v4.34.0` 形式化规范与认证检查器
-- `*-cron-builder/`：五个通用核心编排 skill
-- `b3e-math-macro/` 与 `b3e-math-micro/`：两个附带且 100% 兼容 `b3ehive` 的 Lean 4 形式化数学配套 skill
-- `evals/`：行为评测场景与消融矩阵
-- `examples/`：递归自我改进（RSI）提示词样例
-- `templates/`：blueprint、oracle、rubric、canon 与 instruments 模板
-- `tests/`：compete、优化模式、蓝图栈、Lean 4、平台兼容与 lint 单测
-- `scripts/`：安装、同步、lint 与全量验收脚本
-- `plugins/b3ehive/`：Codex 与 Antigravity 插件包（`.codex-plugin/plugin.json` + `plugin.json`）
-- `docs/`：[核心概念](docs/concepts.zh-CN.md)、[Blueprint](docs/blueprint.zh-CN.md)、[平台兼容](docs/agent-platforms.zh-CN.md)、[Codex 插件](docs/codex-plugin.zh-CN.md)、[开始使用](docs/getting-started.zh-CN.md)、[Skill 选择](docs/skill-selection.zh-CN.md)、[Rubric](docs/rubric.zh-CN.md)、[迁移](docs/migration-v1-v2.zh-CN.md)与[写作规范](docs/writing-style.zh-CN.md)
+---
 
 ## 名与许可
 

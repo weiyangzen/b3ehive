@@ -36,6 +36,7 @@ Bundled formal-math companion skill fully compatible with `b3ehive` (`references
 - `references/core.md` — b3ehive Seven Laws and authority verb lexicon (`core v2`)
 - `references/loop.md` — shared attempt loop, ratchet, and stall governance (`loop v2`)
 - `references/substrate-cron.md` — portable runners, tmux/cron transport, and space guards
+- `references/harbor.md` — optional Harbor recording (default on; ask local/cf/ssh/off per theorem; reconstruct cross-branch lemma DAG holes into self-contained capsules)
 - `references/s-plus-verification.md` — full `A+ → S+` zero-controversy completion and verification checklist, kernel `defeq` comparator pattern, `0 set_option` refactoring rules, and `K / K` bug disproof standard
 - `references/recursive-tree-and-catcore.md` — multi-file Contract-First DAG architecture, `.olean` freeze, recursive subdivision, and `CatCore` domain patterns
 - `references/witness-and-escalation.md` — `C++ -O3`/SAT witness certification, leaf-isolated escalation, NGP `3+1+1` probing, handoff states, and heartbeat hygiene

@@ -14,4 +14,4 @@ First `references/core.md` (core v2) + `references/loop.md` (loop v2). One `lane
 
 Run `scripts/compete_cron_builder.py --help` for flags; `--runner mock` dry. Templates: `{candidate_id}`, `{stage}`, `{prompt_file}`, `{output_file}`, `{candidate_dir}`, `{result_file}`, `{competition_id}`, `{question_type}`, `{run_index}`; oracle `B3_ORACLE_RUN`, `B3_ORACLE_SEED`.
 Hand off `[_]` picks, rejects, repairs, checks, `decisions.log`, `selection_evidence.json` or `findings.json`. Execution opens `[ ]` children from accepted findings. Nested loop: `--handoff-mode looper_attempt --parent-lease-ref`.
-Legacy layout: `references/three-way-layout.md`. Runners: `references/substrate-cron.md`. History: `references/lessons.md`.
+Legacy layout: `references/three-way-layout.md`. Runners: `references/substrate-cron.md`. Harbor: `references/harbor.md` (default on; ask local/cf/ssh/off per task). Exact early-stop screen: `b3ehive optimize rsi-screen`. History: `references/lessons.md`.

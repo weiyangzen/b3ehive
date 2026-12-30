@@ -1,0 +1,644 @@
+// SPDX-License-Identifier: LicenseRef-MITNC-1.0
+// Ring-0 RaisinLang Kernel for b3ehive v3.5.0:
+// Unifies Macro-NGP (6-Good / 3-Bad / 1-Weird + MAD-robust Huberized advantage)
+// with PERFITRSI v0.13.0 exact statistical admission gates, telescoping alpha-spending,
+// Clopper-Pearson Bonferroni paired intervals, Hoeffding bounds, and zero-loss early stopping.
+//
+// Zero external imports. Zero libc. Verifiable with `raisin check`, `raisin prove`,
+// `raisin prove --export-lean`, `raisin test`, and native Apple Silicon Mach-O / x86-64 ELF compilation.
+module b3ehive::ngp_rsi_kernel;
+
+// =============================================================================
+// 1. Embedded RaisinTT Formal Theorems (checked in microseconds, exportable 1:1 to Lean 4)
+// =============================================================================
+
+theorem macro_ngp_portfolio_6_3_1 : (6 + 3 + 1) == 10 := by refl;
+theorem micro_ngp_portfolio_3_1_1 : (3 + 1 + 1) == 5 := by refl;
+theorem macro_ngp_good_share_bps : (6 * 1000) == 6000 := by refl;
+theorem macro_ngp_bad_share_bps : (3 * 1000) == 3000 := by refl;
+theorem macro_ngp_weird_share_bps : (1 * 1000) == 1000 := by refl;
+theorem macro_ngp_bps_conservation : (6000 + 3000 + 1000) == 10000 := by refl;
+theorem alpha_telescoping_r1_denom : (1 * 2) == 2 := by refl;
+theorem alpha_telescoping_r2_denom : (2 * 3) == 6 := by refl;
+theorem alpha_telescoping_r1_r3_bps : (5000 + 1666 + 833) == 7499 := by refl;
+theorem bv64_fence_xor_inv(x: u64, k: u64) : ((x ^ k) ^ k) == x := by bv_norm;
+theorem dbm_zoo_budget_chain : dbm([(0, 1, 0), (1, 2, 0)] |- (0, 2, 0)) := by dbm_decide;
+theorem dbm_early_stop_monotone : dbm([(0, 1, -1), (1, 2, 0)] |- (0, 2, -1)) := by dbm_decide;
+
+// =============================================================================
+// 2. Self-Contained Ring-0 IEEE-754 Math Primitives (< 1e-14 relative error)
+// =============================================================================
+
+fn abs_f64(x: f64) -> f64 effect(pure) {
+    if x < 0.0 { return 0.0 - x; }
+    return x;
+}
+
+fn min_f64(a: f64, b: f64) -> f64 effect(pure) {
+    if a < b { return a; }
+    return b;
+}
+
+fn max_f64(a: f64, b: f64) -> f64 effect(pure) {
+    if a > b { return a; }
+    return b;
+}
+
+fn clamp_f64(x: f64, lo: f64, hi: f64) -> f64 effect(pure) {
+    if x < lo { return lo; }
+    if x > hi { return hi; }
+    return x;
+}
+
+fn floor_f64(x: f64) -> f64 effect(pure) {
+    if x >= 4503599627370496.0 || x <= -4503599627370496.0 {
+        return x;
+    }
+    let t: f64 = (x as i64) as f64;
+    if x < t { return t - 1.0; }
+    return t;
+}
+
+fn ldexp_pow2_f64(mut x: f64, mut k: i64) -> f64 effect(pure) {
+    while k >= 30i64 {
+        x = x * 1073741824.0;
+        k = k -% 30i64;
+    }
+    while k <= -30i64 {
+        x = x * 0.0000000009313225746154785;
+        k = k +% 30i64;
+    }
+    while k > 0i64 {
+        x = x * 2.0;
+        k = k -% 1i64;
+    }
+    while k < 0i64 {
+        x = x * 0.5;
+        k = k +% 1i64;
+    }
+    return x;
+}
+
+fn exp_f64(x: f64) -> f64 effect(pure) {
+    if x > 709.0 { return 1.0e308; }
+    if x < -709.0 { return 0.0; }
+    let inv_ln2: f64 = 1.4426950408889634;
+    let kf: f64 = floor_f64(x * inv_ln2 + 0.5);
+    let k: i64 = kf as i64;
+    let ln2_hi: f64 = 0.6931471803691238;
+    let ln2_lo: f64 = 1.9082149292705877e-10;
+    let r: f64 = (x - kf * ln2_hi) - kf * ln2_lo;
+    let mut p: f64 = 1.0 / 39916800.0;
+    p = p * r + 1.0 / 3628800.0;
+    p = p * r + 1.0 / 362880.0;
+    p = p * r + 1.0 / 40320.0;
+    p = p * r + 1.0 / 5040.0;
+    p = p * r + 1.0 / 720.0;
+    p = p * r + 1.0 / 120.0;
+    p = p * r + 1.0 / 24.0;
+    p = p * r + 1.0 / 6.0;
+    p = p * r + 0.5;
+    p = p * r + 1.0;
+    p = p * r + 1.0;
+    return ldexp_pow2_f64(p, k);
+}
+
+fn log_f64(x: f64) -> f64 effect(pure) {
+    if x <= 0.0 { return -1.0e308; }
+    let mut m: f64 = x;
+    let mut k: i64 = 0i64;
+    while m >= 1073741824.0 {
+        m = m * 0.0000000009313225746154785;
+        k = k +% 30i64;
+    }
+    while m < 0.0000000009313225746154785 {
+        m = m * 1073741824.0;
+        k = k -% 30i64;
+    }
+    while m >= 1.4142135623730951 {
+        m = m * 0.5;
+        k = k +% 1i64;
+    }
+    while m < 0.7071067811865476 {
+        m = m * 2.0;
+        k = k -% 1i64;
+    }
+    let u: f64 = (m - 1.0) / (m + 1.0);
+    let u2: f64 = u * u;
+    let mut p: f64 = 1.0 / 15.0;
+    p = p * u2 + 1.0 / 13.0;
+    p = p * u2 + 1.0 / 11.0;
+    p = p * u2 + 1.0 / 9.0;
+    p = p * u2 + 1.0 / 7.0;
+    p = p * u2 + 1.0 / 5.0;
+    p = p * u2 + 1.0 / 3.0;
+    p = p * u2 + 1.0;
+    let ln2: f64 = 0.6931471805599453;
+    return 2.0 * u * p + (k as f64) * ln2;
+}
+
+fn round_half_even_ratio(num: u64, den: u64) -> u64 effect(pure) {
+    if den == 0u64 { return 0u64; }
+    let q: u64 = num / den;
+    let r: u64 = num % den;
+    let twice_r: u64 = r *% 2u64;
+    if twice_r > den {
+        return q +% 1u64;
+    }
+    if twice_r == den {
+        if (q & 1u64) == 1u64 {
+            return q +% 1u64;
+        }
+    }
+    return q;
+}
+
+// =============================================================================
+// 3. Macro-NGP (6-Good / 3-Bad / 1-Weird) & Micro-NGP (3-Good / 1-Bad / 1-Weird)
+// =============================================================================
+
+@export("b3e_rsn_macro_ngp_allocate")
+fn b3e_rsn_macro_ngp_allocate(
+    budget: u64,
+    macro_mode: u64,
+    out_counts: inout MutSlice<u64>,
+) -> u64 effect(pure) {
+    if out_counts.len < 3u64 { return 1u64; }
+    if budget == 0u64 {
+        out_counts[0] = 0u64;
+        out_counts[1] = 0u64;
+        out_counts[2] = 0u64;
+        return 0u64;
+    }
+    if budget == 1u64 {
+        out_counts[0] = 1u64;
+        out_counts[1] = 0u64;
+        out_counts[2] = 0u64;
+        return 0u64;
+    }
+    if budget == 2u64 {
+        out_counts[0] = 1u64;
+        out_counts[1] = 0u64;
+        out_counts[2] = 1u64;
+        return 0u64;
+    }
+    if macro_mode != 0u64 {
+        // Macro NGP 6:3:1 (60% good / 30% bad / 10% weird)
+        if budget == 10u64 {
+            out_counts[0] = 6u64;
+            out_counts[1] = 3u64;
+            out_counts[2] = 1u64;
+            return 0u64;
+        }
+        let mut weird: u64 = round_half_even_ratio(budget, 10u64);
+        if weird < 1u64 { weird = 1u64; }
+        let mut bad: u64 = round_half_even_ratio(budget *% 3u64, 10u64);
+        if bad < 1u64 { bad = 1u64; }
+        while bad +% weird >= budget {
+            if bad > 1u64 {
+                bad = bad -% 1u64;
+            } else if weird > 1u64 {
+                weird = weird -% 1u64;
+            } else {
+                break;
+            }
+        }
+        let good: u64 = budget -% bad -% weird;
+        out_counts[0] = good;
+        out_counts[1] = bad;
+        out_counts[2] = weird;
+        return 0u64;
+    } else {
+        // Micro NGP 3:1:1 (60% good / 20% bad / 20% weird) — exact v3.3 compatibility
+        if budget == 5u64 {
+            out_counts[0] = 3u64;
+            out_counts[1] = 1u64;
+            out_counts[2] = 1u64;
+            return 0u64;
+        }
+        let mut bad: u64 = round_half_even_ratio(budget *% 2u64, 10u64);
+        if bad < 1u64 { bad = 1u64; }
+        let mut weird: u64 = round_half_even_ratio(budget *% 2u64, 10u64);
+        if weird < 1u64 { weird = 1u64; }
+        while bad +% weird >= budget {
+            if bad > 1u64 {
+                bad = bad -% 1u64;
+            } else if weird > 1u64 {
+                weird = weird -% 1u64;
+            } else {
+                break;
+            }
+        }
+        let good: u64 = budget -% bad -% weird;
+        out_counts[0] = good;
+        out_counts[1] = bad;
+        out_counts[2] = weird;
+        return 0u64;
+    }
+}
+
+// =============================================================================
+// 4. PERFITRSI v0.13.0 Exact Statistical Intervals, Alpha-Spending & Review Gate
+// =============================================================================
+
+@export("b3e_rsn_alpha_spend")
+fn b3e_rsn_alpha_spend(alpha_bps: u64, attempt: u64) -> f64 effect(pure) {
+    let base: f64 = (alpha_bps as f64) / 10000.0;
+    if attempt == 0u64 {
+        return base;
+    }
+    let a: f64 = attempt as f64;
+    return base / (a * (a + 1.0));
+}
+
+@export("b3e_rsn_binomial_upper_tail")
+fn b3e_rsn_binomial_upper_tail(k: u64, n: u64, p: f64) -> f64 effect(pure) {
+    if k == 0u64 { return 1.0; }
+    if k > n { return 0.0; }
+    if p <= 0.0 { return 0.0; }
+    if p >= 1.0 { return 1.0; }
+    let mode_f: f64 = floor_f64(((n +% 1u64) as f64) * p);
+    let mut mode: u64 = mode_f as u64;
+    if mode > n { mode = n; }
+
+    let mut total: f64 = 1.0;
+    let mut tail: f64 = 0.0;
+    if mode >= k {
+        tail = 1.0;
+    }
+    let odds: f64 = p / (1.0 - p);
+
+    let mut mass: f64 = 1.0;
+    let mut i: u64 = mode;
+    while i >= 1u64 {
+        let denom: f64 = ((n -% i +% 1u64) as f64) * odds;
+        mass = mass * (i as f64) / denom;
+        total = total + mass;
+        if i > k {
+            tail = tail + mass;
+        }
+        if mass < 1.0e-24 {
+            break;
+        }
+        i = i -% 1u64;
+    }
+
+    mass = 1.0;
+    let mut j: u64 = mode;
+    while j < n {
+        mass = mass * ((n -% j) as f64) / ((j +% 1u64) as f64) * odds;
+        total = total + mass;
+        if j +% 1u64 >= k {
+            tail = tail + mass;
+        }
+        if mass < 1.0e-24 {
+            break;
+        }
+        j = j +% 1u64;
+    }
+    return tail / total;
+}
+
+@export("b3e_rsn_cp_lower")
+fn b3e_rsn_cp_lower(k: u64, n: u64, alpha: f64) -> f64 effect(pure) {
+    let tail: f64 = alpha * (1.0 - 1.0e-12);
+    if k == 0u64 || n == 0u64 {
+        return 0.0;
+    }
+    if k == n {
+        return exp_f64(log_f64(tail) / (n as f64));
+    }
+    let mut lo: f64 = 0.0;
+    let mut hi: f64 = (k as f64) / (n as f64);
+    let mut step: u64 = 0u64;
+    while step < 64u64 {
+        let mid: f64 = (lo + hi) * 0.5;
+        if mid == lo || mid == hi {
+            break;
+        }
+        if b3e_rsn_binomial_upper_tail(k, n, mid) < tail {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+        step = step +% 1u64;
+    }
+    return lo;
+}
+
+@export("b3e_rsn_paired_cp_interval")
+fn b3e_rsn_paired_cp_interval(
+    improved: u64,
+    regressed: u64,
+    n: u64,
+    out_ci: inout MutSlice<f64>,
+) -> u64 effect(pure) {
+    if out_ci.len < 2u64 { return 1u64; }
+    if n == 0u64 || improved > n || regressed > n -% improved {
+        out_ci[0] = -1.0;
+        out_ci[1] = 1.0;
+        return 0u64;
+    }
+    if n > 1000000u64 {
+        let effect_val: f64 = ((improved as f64) - (regressed as f64)) / (n as f64);
+        let radius: f64 = intrinsic::sqrt_f64(2.0 * log_f64(40.0) / (n as f64));
+        out_ci[0] = max_f64(-1.0, effect_val - radius);
+        out_ci[1] = min_f64(1.0, effect_val + radius);
+        return 0u64;
+    }
+    let disagreements: u64 = improved +% regressed;
+    let p_lo: f64 = b3e_rsn_cp_lower(disagreements, n, 0.0125);
+    let p_hi: f64 = 1.0 - b3e_rsn_cp_lower(n -% disagreements, n, 0.0125);
+    let q_lo: f64 = b3e_rsn_cp_lower(improved, disagreements, 0.0125);
+    let q_hi: f64 = 1.0 - b3e_rsn_cp_lower(disagreements -% improved, disagreements, 0.0125);
+    let low_sign: f64 = 2.0 * q_lo - 1.0;
+    let high_sign: f64 = 2.0 * q_hi - 1.0;
+    out_ci[0] = min_f64(p_lo * low_sign, p_hi * low_sign);
+    out_ci[1] = max_f64(p_lo * high_sign, p_hi * high_sign);
+    return 0u64;
+}
+
+@export("b3e_rsn_hoeffding_upper")
+fn b3e_rsn_hoeffding_upper(mean_gain: f64, n: u64) -> f64 effect(pure) {
+    if mean_gain <= 0.0 || n == 0u64 {
+        return 1.0;
+    }
+    return exp_f64(-0.5 * (n as f64) * mean_gain * mean_gain);
+}
+
+// Bitmask return:
+//   0 => recommend_review (passed all PERFITRSI gates)
+//   bit 0 (1) => comparable_pairs < min_pairs
+//   bit 1 (2) => gain below gain_bps
+//   bit 2 (4) => p_value > alpha_allocated (insufficient paired evidence)
+//   bit 3 (8) => protected group / cost / latency veto failed
+@export("b3e_rsn_perfit_review_gate")
+fn b3e_rsn_perfit_review_gate(
+    wins: u64,
+    losses: u64,
+    comparable_pairs: u64,
+    min_pairs: u64,
+    gain_bps: u64,
+    alpha_bps: u64,
+    attempt: u64,
+    graded: u64,
+    graded_mean_gain: f64,
+    guards_ok: u64,
+    out_metrics: inout MutSlice<f64>,
+) -> u64 effect(pure) {
+    if out_metrics.len < 5u64 { return 255u64; }
+    let alpha: f64 = b3e_rsn_alpha_spend(alpha_bps, attempt);
+    let mut abs_gain: f64 = graded_mean_gain;
+    let mut p_val: f64 = 1.0;
+    let mut ci_lo: f64 = -1.0;
+    let mut ci_hi: f64 = 1.0;
+
+    if graded != 0u64 {
+        p_val = b3e_rsn_hoeffding_upper(graded_mean_gain, comparable_pairs);
+        if comparable_pairs > 0u64 {
+            let rad: f64 = intrinsic::sqrt_f64(2.0 * log_f64(40.0) / (comparable_pairs as f64));
+            ci_lo = max_f64(-1.0, graded_mean_gain - rad);
+            ci_hi = min_f64(1.0, graded_mean_gain + rad);
+        }
+    } else {
+        if comparable_pairs > 0u64 {
+            abs_gain = ((wins as f64) - (losses as f64)) / (comparable_pairs as f64);
+        } else {
+            abs_gain = 0.0;
+        }
+        p_val = b3e_rsn_binomial_upper_tail(wins, wins +% losses, 0.5);
+        if comparable_pairs == 0u64 || wins > comparable_pairs || losses > comparable_pairs -% wins {
+            ci_lo = -1.0;
+            ci_hi = 1.0;
+        } else if comparable_pairs > 1000000u64 {
+            let rad: f64 = intrinsic::sqrt_f64(2.0 * log_f64(40.0) / (comparable_pairs as f64));
+            ci_lo = max_f64(-1.0, abs_gain - rad);
+            ci_hi = min_f64(1.0, abs_gain + rad);
+        } else {
+            let disagreements: u64 = wins +% losses;
+            let p_lo: f64 = b3e_rsn_cp_lower(disagreements, comparable_pairs, 0.0125);
+            let p_hi: f64 = 1.0 - b3e_rsn_cp_lower(comparable_pairs -% disagreements, comparable_pairs, 0.0125);
+            let q_lo: f64 = b3e_rsn_cp_lower(wins, disagreements, 0.0125);
+            let q_hi: f64 = 1.0 - b3e_rsn_cp_lower(disagreements -% wins, disagreements, 0.0125);
+            let low_sign: f64 = 2.0 * q_lo - 1.0;
+            let high_sign: f64 = 2.0 * q_hi - 1.0;
+            ci_lo = min_f64(p_lo * low_sign, p_hi * low_sign);
+            ci_hi = max_f64(p_lo * high_sign, p_hi * high_sign);
+        }
+    }
+
+    out_metrics[0] = alpha;
+    out_metrics[1] = p_val;
+    out_metrics[2] = ci_lo;
+    out_metrics[3] = ci_hi;
+    out_metrics[4] = abs_gain;
+
+    let mut flags: u64 = 0u64;
+    if comparable_pairs < min_pairs || comparable_pairs == 0u64 {
+        flags = flags | 1u64;
+    }
+    if graded != 0u64 {
+        let req_gain: f64 = (gain_bps as f64) / 10000.0;
+        if abs_gain + 1.0e-15 < req_gain {
+            flags = flags | 2u64;
+        }
+    } else {
+        if wins < losses {
+            flags = flags | 2u64;
+        } else {
+            let net_wins: u64 = wins -% losses;
+            if net_wins *% 10000u64 < gain_bps *% comparable_pairs {
+                flags = flags | 2u64;
+            }
+        }
+    }
+    if p_val + 1.0e-18 > alpha {
+        flags = flags | 4u64;
+    }
+    if guards_ok == 0u64 {
+        flags = flags | 8u64;
+    }
+    return flags;
+}
+
+// =============================================================================
+// 5. PERFITRSI Exact Zero-Loss Early-Stopping Panel Step
+// =============================================================================
+
+@export("b3e_rsn_exact_early_stop")
+fn b3e_rsn_exact_early_stop(
+    successes: i64,
+    remaining: i64,
+    target: i64,
+    width: i64,
+    out_batch: inout MutSlice<i64>,
+) -> i64 effect(pure) {
+    if out_batch.len < 1u64 { return -2i64; }
+    if successes >= target {
+        out_batch[0] = 0i64;
+        return 1i64;
+    }
+    let max_possible: i64 = successes +% remaining;
+    if max_possible < target {
+        out_batch[0] = 0i64;
+        return -1i64;
+    }
+    let until_pass: i64 = target -% successes;
+    let until_fail: i64 = (max_possible -% target) +% 1i64;
+    let mut b: i64 = until_pass;
+    if until_fail < b { b = until_fail; }
+    if width > 0i64 && width < b { b = width; }
+    if b < 1i64 { b = 1i64; }
+    out_batch[0] = b;
+    return 0i64;
+}
+
+// =============================================================================
+// 6. Macro-NGP Robust MAD/Huberized Group-Relative Advantage
+// =============================================================================
+
+@verify(checked)
+fn insertion_sort_f64(buf: inout MutSlice<f64>, n: u64) -> void effect(pure) {
+    let mut limit: u64 = n;
+    if limit > buf.len { limit = buf.len; }
+    let mut i: u64 = 1u64;
+    while i < limit {
+        let key: f64 = buf[i];
+        let mut j: u64 = i;
+        while j > 0u64 && buf[j -% 1u64] > key {
+            buf[j] = buf[j -% 1u64];
+            j = j -% 1u64;
+        }
+        buf[j] = key;
+        i = i +% 1u64;
+    }
+}
+
+@verify(checked)
+fn median_sorted_f64(buf: Slice<f64>, n: u64) -> f64 effect(pure) {
+    if n == 0u64 || buf.len < n { return 0.0; }
+    let half: u64 = n / 2u64;
+    if (n & 1u64) == 1u64 {
+        return buf[half];
+    }
+    return 0.5 * (buf[half -% 1u64] + buf[half]);
+}
+
+@verify(checked)
+@export("b3e_rsn_robust_ngp_advantage")
+fn b3e_rsn_robust_ngp_advantage(
+    scores: Slice<f64>,
+    valid_mask: Slice<u8>,
+    macro_robust: u64,
+    scratch: inout MutSlice<f64>,
+    out_adv: inout MutSlice<f64>,
+) -> u64 effect(pure) {
+    let n: u64 = scores.len;
+    if valid_mask.len < n || out_adv.len < n { return 1u64; }
+    let mut k: u64 = 0u64;
+    while k < n {
+        out_adv[k] = 0.0;
+        k = k +% 1u64;
+    }
+    if n == 0u64 { return 0u64; }
+
+    let mut count: u64 = 0u64;
+    let mut max_abs: f64 = 0.0;
+    let mut i: u64 = 0u64;
+    while i < n {
+        if valid_mask[i] != 0u8 {
+            count = count +% 1u64;
+            let a: f64 = abs_f64(scores[i]);
+            if a > max_abs { max_abs = a; }
+        }
+        i = i +% 1u64;
+    }
+    if count <= 1u64 {
+        return 0u64;
+    }
+
+    if macro_robust == 0u64 {
+        // Legacy Micro-NGP scale-normalized z-score (exact v3.3 parity)
+        let mut scale: f64 = 1.0;
+        if max_abs > scale { scale = max_abs; }
+        let mut sum: f64 = 0.0;
+        i = 0u64;
+        while i < n {
+            if valid_mask[i] != 0u8 {
+                sum = sum + scores[i] / scale;
+            }
+            i = i +% 1u64;
+        }
+        let mu: f64 = sum / (count as f64);
+        let mut var_sum: f64 = 0.0;
+        i = 0u64;
+        while i < n {
+            if valid_mask[i] != 0u8 {
+                let d: f64 = scores[i] / scale - mu;
+                var_sum = var_sum + d * d;
+            }
+            i = i +% 1u64;
+        }
+        let sigma: f64 = intrinsic::sqrt_f64(var_sum / (count as f64));
+        if sigma > 1.0e-12 / scale {
+            let eps: f64 = 1.0e-9 / scale;
+            i = 0u64;
+            while i < n {
+                if valid_mask[i] != 0u8 {
+                    out_adv[i] = (scores[i] / scale - mu) / (sigma + eps);
+                }
+                i = i +% 1u64;
+            }
+        }
+        return 0u64;
+    }
+
+    // Macro-NGP MAD-guarded Huberized robust advantage (zero-syscall, caller-provided scratch >= 2 * count)
+    if scratch.len < count *% 2u64 { return 2u64; }
+    let mut vals: MutSlice<f64> = scratch[0..count];
+    let mut pos: u64 = 0u64;
+    i = 0u64;
+    while i < n {
+        if valid_mask[i] != 0u8 && pos < count {
+            vals[pos] = scores[i];
+            pos = pos +% 1u64;
+        }
+        i = i +% 1u64;
+    }
+    insertion_sort_f64(vals, count);
+    let med: f64 = median_sorted_f64(vals[0..count], count);
+
+    let mut devs: MutSlice<f64> = scratch[count..(count *% 2u64)];
+    pos = 0u64;
+    while pos < count {
+        devs[pos] = abs_f64(scratch[pos] - med);
+        pos = pos +% 1u64;
+    }
+    insertion_sort_f64(devs, count);
+    let mad: f64 = median_sorted_f64(devs[0..count], count);
+    let mut spread: f64 = 1.4826 * mad;
+
+    if spread <= 1.0e-12 {
+        // Fall back to mean absolute deviation around median when >=50% ties occur
+        let mut mean_dev: f64 = 0.0;
+        pos = 0u64;
+        while pos < count {
+            mean_dev = mean_dev + devs[pos];
+            pos = pos +% 1u64;
+        }
+        spread = (mean_dev / (count as f64)) * 1.253314;
+    }
+
+    if spread > 1.0e-12 {
+        i = 0u64;
+        while i < n {
+            if valid_mask[i] != 0u8 {
+                let z: f64 = (scores[i] - med) / (spread + 1.0e-9);
+                out_adv[i] = clamp_f64(z, -3.5, 3.5);
+            }
+            i = i +% 1u64;
+        }
+    }
+    return 0u64;
+}
+

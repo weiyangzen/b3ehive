@@ -2,302 +2,315 @@
 
 # 🐝 b3ehive
 
-**Five core swarm skills + bundled [`b3e-math-macro`](b3e-math-macro/SKILL.md) & [`b3e-math-micro`](b3e-math-micro/SKILL.md) for Lean 4 formal math.**  
-**One law. One loop. Verified in Lean 4.**
+**Disciplined multi-agent swarm orchestration with normative Harbor archival, unified Macro-NGP + PERFITRSI + RaisinLang RSI, and Lean 4 formal verification.**  
+**One law (`core v2`). One loop (`loop v2`). Master-only acceptance.**
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [Getting Started](docs/getting-started.md) · [Skill Selection](docs/skill-selection.md) · [Changelog](CHANGELOG.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [Getting Started](docs/getting-started.md) · [Harbor Guide](docs/harbor.md) · [Unified RSI & Macro-NGP](docs/rsi-and-macro-ngp.md) · [Changelog](CHANGELOG.md)
 
-[![Version: v3.3.0](https://img.shields.io/badge/Version-v3.3.0-brightgreen)](CHANGELOG.md)
-[![Skills: 5 Core + b3e-math-macro & micro](https://img.shields.io/badge/Skills-5%20Core%20%2B%20b3e--math--macro%20%26%20micro-0ea5e9)](#bundled-b3e-math-skills)
-[![PutnamBench: 672/672 S+ Cleared](https://img.shields.io/badge/PutnamBench-672%2F672%20S%2B%20Cleared-16a34a)](#verified-benchmark-results)
-[![Lean 4.34](https://img.shields.io/badge/Lean-4.34.0-blueviolet)](formal/b3elean/)
+[![Version: v3.5.0](https://img.shields.io/badge/Version-v3.5.0-brightgreen)](CHANGELOG.md)
+[![Skills: 5 Core + 2 b3e-math](https://img.shields.io/badge/Skills-5%20Core%20%2B%202%20b3e--math-0ea5e9)](#4-skills-catalog)
+[![Kernels: Lean 4.34 + RaisinLang](https://img.shields.io/badge/Kernels-Lean%204.34%20%2B%20RaisinLang-8b5cf6)](#7-formal-verification--verified-benchmarks)
+[![Harbor: Harbor 1.0 + ATIF v2](https://img.shields.io/badge/Harbor-Harbor%201.0%20%2B%20ATIF%20v2-f59e0b)](#6-normative-harbor-recording--dag-hole-reconstruction)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0%20(MIT%20No%20Claude)-crimson.svg)](LICENSE)
 
-[![Codex](https://img.shields.io/badge/Codex-Skill%20%2B%20Plugin-blue)](https://github.com/openai/codex)
-[![Cursor](https://img.shields.io/badge/Cursor-Skill-black)](https://cursor.com)
-[![Grok Build](https://img.shields.io/badge/Grok%20Build-Skill-red)](https://x.ai/cli)
-[![opencode](https://img.shields.io/badge/opencode-Skill-green)](https://opencode.ai)
-[![OpenClaw](https://img.shields.io/badge/OpenClaw-Skill-blue)](https://openclaw.ai)
-[![Hermes](https://img.shields.io/badge/Hermes-Skill-purple)](https://hermes-agent.nousresearch.com)
-[![Antigravity](https://img.shields.io/badge/Antigravity-Skill%20%2B%20Plugin-4285F4)](https://antigravity.google/docs/skills)
-[![Pi](https://img.shields.io/badge/Pi-Skill-teal)](https://pi.dev)
-[![OMP](https://img.shields.io/badge/OMP-Skill-indigo)](https://github.com/can1357/oh-my-pi)
-
-[Core Skills](#the-five-core-skills) · [`b3e-math-macro` & `b3e-math-micro`](#bundled-b3e-math-skills) · [Cleared Benchmarks](#verified-benchmark-results) · [Architecture](#how-it-holds-together) · [Seven Laws](#seven-laws) · [The Loop](#the-loop) · [Install](#install) · [Use](#use) · [Checks](#check)
+[What's New](#1-whats-new-in-v350) · [Quick Start](#2-quick-start) · [Architecture](#3-core-architecture) · [Skills](#4-skills-catalog) · [Unified RSI & Macro-NGP](#5-unified-optimization--rsi-engine) · [Harbor](#6-normative-harbor-recording--dag-hole-reconstruction) · [Verification & Benchmarks](#7-formal-verification--verified-benchmarks) · [CLI & Gates](#8-cli-reference--quality-gates) · [Docs & Layout](#9-documentation-layout--history)
 
 </div>
 
 ---
 
-**b3ehive** arranges coding agents into a disciplined hive. Five domain-agnostic core skills cover general engineering arrangements, while two bundled companion skills — **[`b3e-math-macro`](b3e-math-macro/SKILL.md)** and **[`b3e-math-micro`](b3e-math-micro/SKILL.md)** — specialize that exact architecture for Lean 4 formal mathematics and theorem proving. Every skill (all five core skills plus `b3e-math-macro` and `b3e-math-micro`) obeys one short law (`core v2`), shares one attempt loop (`loop v2`), and accepts nothing the master has not re-run.
-
-## Highlights
-
-- **Bundled [`b3e-math-macro`](b3e-math-macro/SKILL.md) & [`b3e-math-micro`](b3e-math-micro/SKILL.md) (100% `b3ehive`-compatible).** `b3e-math-macro` orchestrates multi-leaderboard and Mathlib-scale Lean 4 campaigns (`T1–T7` clustering, AST `CatCore` morphism compression, unified `M`-slot DAG dispatch, continuous escalation, and live lemma-bank distillation). `b3e-math-micro` decomposes single frontier theorems (`1k–150k+` LOC) into Contract-First `800–3,500` LOC multi-file recursive trees with concrete `CatCore` micro-theories, `C++ -O3`/SAT witness certification, leaf-isolated NGP `3+1+1` probing, and **S+ Zero-Controversy Completion & Verification**. Both bind `core v2` and `loop v2` identically to the core five and install, lint, and sync through the exact same tooling.
-- **Proven on frontier Lean 4 benchmarks.** Powered by `b3e-math-macro` and `b3e-math-micro`, Zenkit Labs has **cleared `PutnamBench` (`672/672`, 100.0% `lean-nosolution`) under S+-grade verification** (zero statement edits, `246/246` answer faithfulness, standard axioms, and Ring-0 `raisin-lean` dual-kernel audit), and swept **100% of provable theorems** across **six additional benchmarks** (`IMO-LeanProofBench v2`, `FATE-M`, `FATE-H`, `FATE-X`, `CombiBench`, and `Lean-Eval SV` — `483` more Master-verified proofs plus `29/29` compilable formalization-bug `.lean` disproofs, undergoing final S+ dual-file `defeq` packaging; see [Cleared Benchmarks](#verified-benchmark-results)).
-- **74.5% leaner core entry prompts (`v3.3.0`, optimized by `gpt-6.3-astra xhigh`).** The five core entry files dropped from **9,047 to 2,304 tokens** while preserving all six optimization modes. Loading `open` with shared rules fell from 4,529 to 1,784 tokens ([static input counts](evals/README.md)).
-- **Shortfall-aware scoring (`well-v1`) & stricter acceptance.** Linear scoring stays default; opt in to quadratic-well `well-v1` when a strong axis must not mask a poor axis (equal-weight `mid / mid` vs. `good / poor`: `50` vs. `50` linearly, **`50` vs. `29.29`** under `well-v1`; see [docs/rubric.md](docs/rubric.md)). Missing evidence earns zero credit, ties with the verified best revert, NGP removes catastrophic probes before grace, and blind review hides source paths while dropping self-votes and duplicate votes.
+**b3ehive** arranges coding agents into a verifiable hive across nine platforms (Codex, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP). Five domain-agnostic core skills cover general engineering, while two bundled companion skills (`b3e-math-macro` and `b3e-math-micro`) specialize the exact same contract for Lean 4 formal mathematics. Every skill obeys one law (`core v2`), shares one attempt loop (`loop v2`), records optional normative **Harbor** archives, and accepts nothing the master has not re-run.
 
 ---
 
-## The Five Core Skills
+## 1. What's New in `v3.5.0`
 
-Domain-agnostic orchestration skills for any repository or task:
-
-| Skill | When to Use | Arrangement |
+| Pillar | What Changed | Switches & Entry Points |
 |---|---|---|
-| [`compete-cron-builder`](compete-cron-builder/SKILL.md) | One-round proposal comparison, root cause, audit | Bounded parallel comparison; oracle first, then blind review, then non-self votes; or deduplicated union of findings |
-| [`execution-cron-builder`](execution-cron-builder/SKILL.md) | Long implementation or multi-target stack | Single blueprint or `master` / `platform` / `leaf` stack as a DAG; Occam factoring; isolated workers; `b3elean` certification; master-only acceptance |
-| [`learn-cron-builder`](learn-cron-builder/SKILL.md) | Unknown code, migration, translation, outside knowledge | Locked manifest mapped 1:1, or pinned canon; depth `what`, `how`, or `why` |
-| [`optimization-cron-builder`](optimization-cron-builder/SKILL.md) | Faster, smaller, cheaper, cleaner, or higher quality | Six modes: `measured` benchmark ratchet, `design` research, `open` self-grill (`N` rounds), `ngp-boost` `3-good / 1-bad / 1-weird` zoo, closed weighted `rubric` (`linear` / `well-v1`), and deferred `blind-review` |
-| [`looper-cron-builder`](looper-cron-builder/SKILL.md) | External loop granularity or shared governance | Optional layer attached to an item, metric, or surface for leases, side-effect gates, ROI, and pause/resume |
+| **Normative Harbor Recording & DAG-Hole Completion** | Optional, default-on `Harbor 1.0` + `ATIF v2` archival in an independent directory: mandatory per-task user prompt for cold storage (`local` / `cf` Cloudflare R2 / `ssh` / `off`), immutable original blueprint + verbatim full `rawsessions/`, per-item agent/subagent binding, and automated DAG task-hole detection & capsule reconstruction (e.g. `b3e-math` cross-branch lemma inspirations). | `B3_HARBOR=on\|off` (default `on`) · `core/harbor.md` · `bin/b3ehive harbor` · [docs/harbor.md](docs/harbor.md) |
+| **Unified Multi-Round RSI = Macro-NGP (`6:3:1`) + PERFITRSI + RaisinLang** | Cleanly merges `ngp-boost` and `rsi` into one switchable engine: **Macro-NGP `6 good / 3 bad / 1 weird`** + MAD-guarded Huberized robust advantage (`[-3.5, +3.5]`) + 3-anchor repulsion; **PERFITRSI v0.13.0** exact statistical review gate (Clopper-Pearson Bonferroni CI, Hoeffding bound, telescoping $\alpha/(i(i+1))$ spending, zero-loss `(required, control)` early-stopping screen, single-unblind holdout lock); and a Ring-0 **RaisinLang (`.rsn`)** native kernel (`12` `RaisinTT` theorems, `1.39e-17` parity vs Python). | `B3_MACRO_NGP` · `B3_RSI_GATE` · `B3_EXACT_EARLY_STOP` · `B3_RAISIN_ENGINE=auto\|raisin\|python\|off` · `bin/b3ehive optimize rsi-*` · [docs/rsi-and-macro-ngp.md](docs/rsi-and-macro-ngp.md) |
+| **Reorganized Docs & Hardened Verification** | Streamlined bilingual `README` and docs index, `bin/b3ehive verify-raisin` added to `scripts/check_all.sh`, `evals/rsi_gate_check.py` Law-7 bridge, optional durable PERFITRSI `looper` substrate, and `77` passing unit tests + `35` policy scenarios. | `bin/b3ehive verify-raisin` · `scripts/check_all.sh` |
 
 ---
 
-<a id="bundled-b3e-math-skills"></a>
-## Bundled Companion Skills: `b3e-math-macro` & `b3e-math-micro`
+## 2. Quick Start
 
-> **100% compatible with `b3ehive` logic.** `b3e-math-macro` and `b3e-math-micro` are bundled formal-math companion skills shipped alongside the five core skills. They inherit the exact same `references/core.md` (**core v2**), `references/loop.md` (**loop v2**), `references/substrate-cron.md`, authority verb lexicon, lint gates, installer, `doctor`, and Codex/Antigravity plugin bundle — adding Lean 4 formal-mathematics orchestration and S+ kernel verification without altering any core law.
-
-| Companion Skill | Scope | Core `b3ehive` Primitives Specialized | Key Capabilities |
-|---|---|---|---|
-| [`b3e-math-macro`](b3e-math-macro/SKILL.md) | Multi-leaderboard & Mathlib-scale Lean 4 campaigns | `execution` DAG + `looper` unified `M`-slot lease + `learn` canon distillation | Phase-0 answer-free isolation & per-board contracts; Phase-1 global `T1–T7` direction clustering × `CatCore` morphism compression × lemma foundation-degree ordering × `D0–D4` empirical tractability grading (Anti-False-Negative Gate); Phase-2 single unified `M`-slot pool with configurable priority sequences (`cost-first`, `harvest-first`, `sota-rank1`) and continuous escalation (`Tier 0 → 1a → 1b → 2 → 3`); Phase-3 live `lemma_bank/` distillation, `K / K` bug quarantine, and master S+ export |
-| [`b3e-math-micro`](b3e-math-micro/SKILL.md) | Single ultra-hard / frontier Lean 4 theorem (`1k–150k+` LOC) | `execution` Occam multi-file factoring + `optimization` NGP `3+1+1` + `compete` kernel oracle | Contract-First multi-file recursive trees (`Submission.lean ≤ 200L`, frozen `Spec.lean`, `800–3,500L` leaf modules with `.olean` freeze & recursive subdivision); `CatCore` minimal concrete micro-theories; `C++ -O3`/SAT witness discovery → pure kernel `decide`/`rfl` (zero `native_decide`); leaf-isolated escalation (`SKELETON_OK` / `LOW_ERR_0_SORRY`) + NGP `3+1+1` probing; **S+ Zero-Controversy Verification Gate** |
-
-### S+ Zero-Controversy Completion & Verification Gate (`b3e-math-micro`)
-
-Every proof submitted through `b3e-math-micro` (and audited by the master in `b3e-math-macro`) enforces five publication-grade verification gates (`b3e-math-micro/references/s-plus-verification.md`):
-
-1. **Baseline `A+` Hygiene:** `0` compile errors, `0` warnings, `0` forbidden tokens (`sorry`, `admit`, `axiom`, `native_decide`, `unsafe`, `partial`, `implemented_by`, `@[extern]`), verbatim pre-theorem and target immutability, explicit constructive witnesses (no `Classical.choose` fill-ins), and `#print axioms ⊆ {propext, Classical.choice, Quot.sound}`.
-2. **Official Unmodified Verifier + Dual-File Kernel `defeq` Comparator:** run the benchmark's unmodified upstream verification harness **and** assert definitional equality `Sub.thm : Orig.thm_type` across separate pristine and candidate `.olean` modules inside Lean's kernel (`SPlusCheck` / `lake comparator --paranoid` / `leanchecker`), eliminating `open`/`variable`/`namespace` scope drift.
-3. **`0 set_option` Default-Budget Compliance:** strip `set_option maxHeartbeats` and `set_option maxRecDepth` overrides so proofs pass under Lean's default `200000` heartbeat budget.
-4. **`K / K` Compilable Formalization-Bug Disproofs:** every quarantined upstream statement bug must ship an independently compiling `.lean` disproof under standard axioms plus a structured bug registry entry — never prose-only exclusions or reward hacking.
-5. **Cold Clean-Environment Rebuild & Provenance:** re-verify in a clean environment (offloading heavy multi-file/`CFSG` proofs to Linux x86_64 when needed) with untouched `sources/`, `THIRD_PARTY` OSS attribution, and `SHA256SUMS`.
-
-<a id="verified-benchmark-results"></a>
-### Verified Lean 4 Benchmark Clearance (`b3e-math-macro` + `b3e-math-micro`)
-
-Benchmarks cleared in answer-free (`no_answer` / `with_boolean_answer`) campaigns orchestrated by `b3e-math-macro` and `b3e-math-micro` (all proofs use standard axioms `{propext, Classical.choice, Quot.sound}` only, with zero `sorry`/`admit`/`native_decide`):
-
-| Benchmark | Toolchain | Solved / Scope | Formalization-Bug Disproofs | `0 set_option` | Verification Status |
-|---|---|---:|---:|---|---|
-| **PutnamBench** (`lean-nosolution`) | Lean `v4.33.1` | **672 / 672 (100.0%)** | 0 (0 statement edits) | Yes | **Cleared · S+ Verified** (Master zero-trust + `246/246` answer faithfulness + Ring-0 `raisin-lean` dual-kernel + SHA-256 sealed submission) |
-| **IMO-LeanProofBench v2** | Lean `v4.27.0` | **60 / 60 (100.0%)** | 0 | 60 / 60 | Master zero-trust `A+` cleared; S+ dual-file `defeq` batch finalizing |
-| **FATE-M** | Lean `v4.16.0` | **148 / 150 (100% provable)** | **2 / 2** compiling `.lean` | 148 / 148 | Master zero-trust `A+` cleared; S+ official `verify.py` + `defeq` batch finalizing |
-| **FATE-H** | Lean `v4.16.0` | **98 / 100 (100% provable)** | **2 / 2** compiling `.lean` | 98 / 98 | Master zero-trust `A+` cleared; S+ official `verify.py` + `defeq` batch finalizing |
-| **CombiBench** | Lean `v4.24.0` | **83 / 100 (100% provable)** | **17 / 17** compiling `.lean` | 83 / 83 | Master zero-trust `A+` cleared (`39/39` explicit `*_solution`); S+ official harness + `defeq` batch finalizing |
-| **FATE-X** | Lean `v4.16.0` / `v4.19.0` | **92 / 100 (100% provable)** | **8 / 8** compiling `.lean` | 89 / 92 (3 in S+ refactor) | Master zero-trust `A+` cleared; final 3 `set_option` refactors + S+ `defeq` batch finalizing |
-| **Lean-Eval SV** | Lean `v4.36.0` | **2 / 2 (100.0%)** | 0 | 2 / 2 | Master zero-trust `A+` cleared (`coc_strong_normalization`, `rcf_quantifier_elimination`); S+ sandboxed comparator finalizing |
-
-*Only benchmarks whose full S+ gate suite has completed are labeled **Cleared · S+ Verified** (`PutnamBench 672/672`). The six additional 100%-provable boards (`483` proofs + `29/29` compilable bug disproofs) upgrade to **Cleared · S+ Verified** once their official harness and dual-file kernel `defeq` logs seal.*
-
----
-
-## How It Holds Together
-
-```text
-core/core.md ─────────────── Seven Laws + Verb Lexicon ──┐
-                                                         ├── synced into all 7 skills
-looper-cron-builder/loop.md ─── The Attempt Loop ────────┘   (5 core + 2 bundled b3e-math)
-
-SKILL.md   ── judgment: when, how to split, which oracle, which shape, when to stop
-references ── deep playbooks loaded on demand (one level deep, zero bloat)
-artifacts  ── mechanics: gates, harnesses, receipts, hooks, cron and flow configs
-```
-
-Prompts carry judgment. Generated artifacts carry mechanics. A rule that must never break becomes a generated check, not a repeated sentence.
-
-![Hive: core and loop are copied into every skill](docs/diagrams/hive.en.gif)
-
-`core` and `loop` are written once and synced into every skill. Mechanics land in generated artifacts. The highlight order is illustrative.
-
-## Seven Laws
-
-1. **One authority.** One blueprint. `[ ]` open, `[_]` submitted, `[x]` accepted.
-2. **Oracle first.** Each item names its judge before work begins.
-3. **Cite before you claim.** Outside facts come from a pinned canon.
-4. **Accept only what you re-run.** Receipts, recomputed metrics, fresh inputs.
-5. **Lease before you spend.** No reward accrues toward pause.
-6. **Isolate honestly.** One worker, one workspace, every request counted.
-7. **Observe instruments; change them apart.**
-
-Verbs carry authority. Workers *claim* and *submit*; oracles *measure*; non-author reviewers *judge*; the master *accepts*, *rejects*, and *reverts*; looper *leases*, *pauses*, and *retires*. `scripts/lint_skills.py` rejects any other pairing.
-
-![Acceptance: reject returns the item; the side rail is authority](docs/diagrams/accept.en.gif)
-
-`reject` returns the item from the master to `[ ]`. The side rail is authority, not an alarm.
-
-## The Loop
-
-```text
-attempt ─ receipt ─ validated_progress | repair_required | replan_required
-   ▲                │                    user_action_required | wait | failed
-   │   two stalls: replan obligation, cleared only by new evidence
-   │   three stalls: pause
-   └─ ratchet: keep only what beats the best accepted state; else revert
-```
-
-Shapes: `single`, `relay` (model families alternate, fresh sessions, repository as memory), `review` (fresh read-only non-author reviewer each round), `lanes` (parallel attempts, compete selects). `B3_LOOP=full|single|null` swaps the loop for ablation. The `looper` skill is an optional external layer that sets loop granularity and shared governance.
-
-![Loop: validated progress reaches the ratchet; repair tries again](docs/diagrams/loop.en.gif)
-
-Validated progress reaches the ratchet; repair tries again. Two stalls open a replan; three stalls pause. Rounds are illustrative.
-
-## Outside Knowledge & RSI
-
-- **Canon.** `learn` builds pinned entries from documentation MCP servers, specs, datasheets, source, and curated wikis (`V` primary, `F` community, `I` inferred) with version, hash, license, and governed decisions.
-- **Instruments.** Profilers and analyzers are probed before use and bound in `instruments.tsv` with a diagnosis playbook.
-- **RSI Example.** [`examples/rsi-prompt.md`](examples/rsi-prompt.md) pairs a target-improvement loop under a frozen oracle with a second loop that improves instruments via shadow-mode competition on the frozen eval set. The master accepts every change, and every instrument edit stays revertible.
-
-b3ehive's five core skills stay domain-agnostic; external domain packs enter through canon and instruments, while `b3e-math-macro` and `b3e-math-micro` ship as an official bundled formal-math companion pair following the exact same contract.
-
----
-
-## Install
+### Install All 7 Skills (5 Core + 2 Bundled `b3e-math`)
 
 ```bash
 git clone https://github.com/weiyangzen/b3ehive.git && cd b3ehive
 scripts/install_skills.sh --target all --scope user --link
 ```
 
-`--link` symlinks all seven skill directories (five core + two bundled `b3e-math`) to the checkout so `git pull` updates every platform. Without `--link`, copies carry a `.b3ehive-version` digest checked by `bin/b3ehive doctor`.
+`--link` symlinks all seven skills so `git pull` updates every platform automatically; omit `--link` to copy stamped skills verified by `bin/b3ehive doctor`.  
+**Codex plugin:** `codex plugin marketplace add weiyangzen/b3ehive && codex plugin add b3ehive@b3ehive`.  
+**Supported platforms (9):** Codex, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity (`agy` + native `plugins/b3ehive/plugin.json`), Pi, and OMP ([install paths & runner contracts](docs/agent-platforms.md)).
 
-| Target | User Skill Path | Project Skill Path |
-|---|---|---|
-| Codex | `~/.codex/skills/<skill>/` | `.codex/skills/<skill>/` |
-| Cursor | `~/.cursor/skills/<skill>/` | `.cursor/skills/<skill>/` |
-| Grok Build | `~/.grok/skills/<skill>/` | `.grok/skills/<skill>/` |
-| opencode | `~/.config/opencode/skills/<skill>/` | `.opencode/skills/<skill>/` |
-| OpenClaw | `~/.openclaw/skills/<skill>/` | `skills/<skill>/` |
-| Hermes | `~/.hermes/skills/<skill>/` | `skills/<skill>/` |
-| Antigravity (`agy`) | `~/.gemini/config/skills/<skill>/` | `.agents/skills/<skill>/` (plugin: `plugins/b3ehive/plugin.json`) |
-| Pi (`pi`) | `~/.pi/agent/skills/<skill>/` | `.pi/skills/<skill>/` |
-| OMP (`omp`) | `~/.omp/agent/skills/<skill>/` | `.omp/skills/<skill>/` |
-
-Codex plugin: `codex plugin marketplace add weiyangzen/b3ehive` then `codex plugin add b3ehive@b3ehive`. Platform details: [docs/agent-platforms.md](docs/agent-platforms.md).
-
-## Use
+### Invoke a Skill
 
 ```text
-# Core skills
+# Core orchestration
 Use execution-cron-builder for this repository and this blueprint.
 Use compete-cron-builder to pick the root cause; the oracle is `make test`.
 Use learn-cron-builder to build a canon from these specs for BLUEPRINT.md.
-Use optimization-cron-builder in measured mode on this kernel.
-Use looper-cron-builder only when an external loop must set granularity or share a weekly budget.
+Use optimization-cron-builder in rsi mode (Macro-NGP 6:3:1 + PERFITRSI + RaisinLang) on this target.
+Use looper-cron-builder when an external loop must govern shared budget or durable leases.
 
-# Bundled b3e-math companion skills (100% b3ehive-compatible)
-Use b3e-math-macro to cluster these Lean 4 benchmarks into one unified DAG and schedule a 12-slot cost-first campaign with master S+ verification.
-Use b3e-math-micro to decompose this frontier Lean 4 theorem into 800-3500L modules under a frozen Spec.lean and verify it to S+ standard.
+# Bundled b3e-math formal-math companion skills
+Use b3e-math-macro to cluster these Lean 4 benchmarks into one unified M-slot DAG with S+ master verification.
+Use b3e-math-micro to decompose this frontier Lean 4 theorem into 800-3500L modules and verify it to S+ standard.
 ```
 
-Run a proposal competition from the shell:
-
-```bash
-bin/b3ehive compete --question-type precision \
-  --oracle-command 'make check CANDIDATE={candidate_dir}' --oracle-runs 3 \
-  "Pick the root cause of the failing scheduler test"
-```
-
-The runner comes from `B3EHIVE_AGENT_RUNNER`; `--mock` runs a dry competition.
+> Skills are agent instruction bundles loaded by your coding agent; there is no `b3ehive execution` or `b3ehive learn` shell command. The `bin/b3ehive` CLI provides mechanical engines (`compete`, `optimize`, `harbor`, `validate`, `gantt`, `verify-lean`, `verify-raisin`, `doctor`, `sync`, `lint`, `check`).
 
 ![Use: pick an arrangement; the log shows the invocation](docs/diagrams/use.en.gif)
 
-When a skill lights, the log shows the invocation from this page. There is no `b3ehive execution` or `b3ehive learn` subcommand — those names refer to skills that an agent loads and follows.
+---
 
-## Check
+## 3. Core Architecture
 
-```bash
-bin/b3ehive --version                         # check the release before scoring
-scripts/check_all.sh                          # sync, lint (all 7 skills), unit tests, layout, platforms, b3elean self-check
-bin/b3ehive doctor --repo .                   # stale installs and controllers
-scripts/validate_stack.sh stack <manifest>    # multi-layer DAG, dag_ordered paths, boundaries, gantt
-scripts/verify_b3elean.sh stack <manifest>    # Lean 4.34 b3elean certified check (--cert for kernel witness)
+```text
+core/core.md ─────────────── Seven Laws + Verb Lexicon ──┐
+looper-cron-builder/loop.md ─── The Attempt Loop ────────┼── synced into all 7 skills
+core/harbor.md ────────────── Normative Harbor Rules ────┘   (5 core + 2 bundled b3e-math)
+
+SKILL.md   ── compact judgment entry (2.3k tokens across 5 core skills)
+references ── one-level-deep playbooks loaded strictly on demand
+scripts    ── zero-dependency stdlib CLIs + Lean 4.34 & RaisinLang Ring-0 kernels
 ```
 
-The [32 core scenarios](evals/scenarios.json) include Chinese, non-code, and adversarial cases for every core skill. In the [paired policy-choice check](evals/README.md), Ministral went from 27/32 to 32/32 and Qwen from 29/32 to 32/32 (action choices on a development set, not end-to-end agent runs).
+Prompts carry judgment; generated artifacts and mechanical scripts carry enforcement.
 
-## Start Here
+![Hive: core and loop are copied into every skill](docs/diagrams/hive.en.gif)
 
-- New installation: [Getting Started](docs/getting-started.md)
-- Choose an arrangement: [Skill Selection and Use](docs/skill-selection.md)
-- Multi-layer stacks, Occam factoring, and `b3elean`: [Multi-Layer, Factoring & Lean 4](docs/multi-layer-and-anti-cartesian.md)
-- Rubric scoring (`linear` & `well-v1`) and v3.2 → v3.3 migration: [Rubric Guide](docs/rubric.md)
-- Understand v1 → v2: [v1 to v2 Migration](docs/migration-v1-v2.md)
-- Write and review docs: [Writing Style](docs/writing-style.md)
+### Seven Laws (`core v2`)
 
-## Release History
+1. **One authority.** One blueprint (`[ ]` open, `[_]` submitted, `[x]` accepted).
+2. **Oracle first.** Freeze each item's gate or review protocol before work begins.
+3. **Cite before you claim.** External facts come from a pinned canon (`V` / `F` / `I`).
+4. **Accept only what you re-run.** Receipts, recomputed raw metrics, fresh held-out inputs.
+5. **Lease before you spend.** No reward accrues toward pause; only looper/operator pauses.
+6. **Isolate honestly.** One worker, one workspace, every process and request counted.
+7. **Observe instruments; change them apart.** Reversible instrument edits verified on frozen evals.
+
+Verbs carry authority: workers *claim* and *submit*; oracles *measure*; non-author reviewers *judge*; the master *accepts*, *rejects*, and *reverts*; looper *leases*, *pauses*, and *retires*. `scripts/lint_skills.py` blocks any other pairing.
+
+![Acceptance: reject returns the item; the side rail is authority](docs/diagrams/accept.en.gif)
+
+### The Attempt Loop (`loop v2`)
+
+```text
+attempt ─ receipt ─ validated_progress | repair_required | replan_required
+   ▲                │                    user_action_required | wait | failed
+   │   two stalls: replan obligation, cleared only by new evidence
+   │   three stalls: pause (resume requires new budget AND new strategy)
+   └─ ratchet: keep only verified improvements over best accepted; else revert
+```
+
+Shapes: `single`, `relay` (alternating model families, fresh sessions), `review` (fresh read-only non-author reviewer), `lanes` (parallel attempts, `compete` selects). Ablate with `B3_LOOP=full|single|null`.
+
+![Loop: validated progress reaches the ratchet; repair tries again](docs/diagrams/loop.en.gif)
+
+---
+
+## 4. Skills Catalog
+
+### Five Domain-Agnostic Core Skills
+
+| Skill | When to Use | Arrangement |
+|---|---|---|
+| [`compete-cron-builder`](compete-cron-builder/SKILL.md) | One-round proposal comparison, root cause, audit | Bounded parallel comparison (`oracle → blind review → non-self votes → stable ID`), deduplicated coverage/audit unions, or exact early-stop screen (`rsi-screen`). |
+| [`execution-cron-builder`](execution-cron-builder/SKILL.md) | Long implementation or multi-target stack | Flat blueprint or 3-tier `master` / `platform` / `leaf` DAG (`blueprint_stack.json`), Occam factoring (`k + M + N < M * N`), empirical LOC gates, isolated workers, `b3elean`, same-name Gantt, master-only `[x]`. |
+| [`learn-cron-builder`](learn-cron-builder/SKILL.md) | Unknown code, migration, translation, outside specs | 1:1 mirrored file/folder manifest (`what` / `how` / `why` depth) or pinned `canon/` + experience ledger (`scripts/find_lesson.py`). |
+| [`optimization-cron-builder`](optimization-cron-builder/SKILL.md) | Faster, smaller, cheaper, cleaner, or self-improving | Seven modes: `measured`, `design`, `open`, `ngp-boost` (switchable Macro `6:3:1` / Micro `3:1:1`), `rubric` (`linear` / `well-v1`), deferred `blind-review`, and unified multi-round `rsi`. |
+| [`looper-cron-builder`](looper-cron-builder/SKILL.md) | External loop granularity or shared governance | Leases, side-effect gates, ROI, pause/resume, plus optional durable `PERFITRSI` worker substrate (`references/substrate-perfitrsi.md`). |
+
+### Two Bundled Companion Skills (`b3e-math`)
+
+100% `b3ehive`-compatible (`core v2`, `loop v2`, `harbor.md`, same installer/lint/plugin bundle):
+
+| Companion Skill | Scope | Key Capabilities |
+|---|---|---|
+| [`b3e-math-macro`](b3e-math-macro/SKILL.md) | Multi-leaderboard & Mathlib-scale Lean 4 campaigns | Phase-0 answer-free isolation; Phase-1 global `T1–T7` clustering × `CatCore` morphism compression × `D0–D4` empirical grading (Anti-False-Negative Gate); Phase-2 unified `M`-slot pool (`cost-first` / `harvest-first` / `sota-rank1`) + escalation ladder; Phase-3 `lemma_bank/` distillation, `K / K` bug disproofs, Harbor DAG-hole archival, and master S+ audit. |
+| [`b3e-math-micro`](b3e-math-micro/SKILL.md) | Single frontier Lean 4 theorem (`1k–150k+` LOC) | Contract-First multi-file recursive trees (`Submission.lean ≤ 200L`, frozen `Spec.lean`, `800–3,500L` `.olean`-frozen leaves); concrete `CatCore` micro-theories; `C++ -O3`/SAT witness → pure kernel `decide`/`rfl`; leaf-isolated escalation (`SKELETON_OK` / `LOW_ERR_0_SORRY`); **S+ Zero-Controversy Verification Gate**. |
+
+**S+ Zero-Controversy Verification Gate (`b3e-math-micro/references/s-plus-verification.md`):**
+(1) `A+` hygiene (`0` errors/warnings, `0` `sorry`/`admit`/`axiom`/`native_decide`, explicit witnesses, standard axioms only); (2) unmodified upstream verifier + dual-file kernel `defeq` comparator (`Sub.thm : Orig.thm_type`); (3) `0 set_option` default-heartbeat compliance; (4) `K / K` independently compiling `.lean` disproofs for quarantined upstream statement bugs; (5) clean cold rebuild + `SHA256SUMS`.
+
+---
+
+## 5. Unified Optimization & RSI Engine
+
+In `v3.5.0`, **NGP-Boost and RSI are unified into one switchable multi-round state machine** ([full guide](docs/rsi-and-macro-ngp.md), [PERFITRSI research dossier](docs/research/perfitrsi_runtime_and_statistical_gate_research.md)):
+
+```text
+Single Round (Macro-NGP 6:3:1)
+  ├── 6 Good  (60%, 3× accel): leader exploit, runner-up orthogonal, soup recombine,
+  │                            contrastive extrapolation, refinement, anti-regression hardening
+  ├── 3 Bad   (30%, inhibit) : primary failure anchor, overfit/group sentinel, orthogonal repulsion anchor
+  └── 1 Weird (10%, grace)   : high-mechanism-distance non-greedy moonshot (subprime_overtake promo)
+        + MAD-guarded Huberized robust advantage [-3.5, +3.5] (immune to extreme single-probe outliers)
+
+Multi-Round RSI  =  Repeated Macro-NGP Rounds
+                 +  PERFITRSI v0.13.0 Exact Review Gate (Clopper-Pearson CI / Hoeffding / alpha/(i*(i+1)))
+                 +  Zero-Loss Exact Early Stopping (required + control panel screen, SessionHistory cache)
+                 +  Single-Unblind Holdout Registry (confirmation_cases_sha256 lock)
+                 +  Law-7 Instrument Loop (opens an instrument round every K accepted object rounds)
+```
+
+### Independent Switches (`config.yaml` / env / CLI)
+
+| Switch | Default (`rsi`) | Default (`ngp-boost`) | Effect |
+|---|---|---|---|
+| `B3_MACRO_NGP` / `--macro-ngp` | `on` (`6:3:1`) | `off` (`3:1:1`) | Switches between Macro-NGP `6:3:1` + MAD-robust advantage + 3 repulsion anchors and legacy Micro `3:1:1`. |
+| `B3_RSI_GATE` / `--rsi-gate` | `on` | `off` | Enables PERFITRSI statistical review-gate + telescoping $\alpha/(i(i+1))$ spending + group/cost/latency guards. |
+| `B3_EXACT_EARLY_STOP` / `--early-stop` | `on` | `off` | Enables zero-loss `(required, control)` early-stopping screen (`rsi-screen`, 70–86% fewer oracle reads). |
+| `B3_RAISIN_ENGINE` / `--engine` | `auto` | `auto` | `auto` (compiled Ring-0 `.rsn` Mach-O/ELF native library with Python fallback), `raisin` (strict native), `python` / `off`. |
+| `--instrument-cadence` | `3` | `0` | Opens a Law-7 instrument round (`loop_track: "instrument"`) after every `K` accepted object rounds. |
+
+```bash
+bin/b3ehive optimize rsi-init --zoo-size 8 --instrument-cadence 3 --out rsi_state.json
+bin/b3ehive optimize rsi-plan --state rsi_state.json --round 1 --out r1_plan.json
+bin/b3ehive optimize rsi-screen --panel panel.json --session-cache cache.json --verify-exact
+bin/b3ehive optimize rsi-step --state rsi_state.json --results r1_results.json --paired-eval r1_pairs.json
+bin/b3ehive optimize rsi-gate --input pairs.json --policy templates/perfitrsi-policy.json --attempt 1
+bin/b3ehive optimize rsi-study-lock --registry study.json --action register --study-id s1 --cases-file holdout.json
+```
+
+*(Also supports Mode 2 `rubric` linear / quadratic-well `well-v1` scoring and Mode 3 post-hoc `blind-review`; see [docs/rubric.md](docs/rubric.md).)*
+
+---
+
+## 6. Normative Harbor Recording & DAG-Hole Reconstruction
+
+`b3ehive v3.5.0` ships a switchable, default-on **Harbor (`Harbor 1.0` + `ATIF v2`)** engine (`bin/b3ehive harbor`, [full guide](docs/harbor.md)):
+
+| Rule | Policy |
+|---|---|
+| **0. Toggle & Per-Task Ask** | `B3_HARBOR=on\|off` (**default `on`**). Every independent task asks the user where to cold-store Harbor: **`local`** (standalone dir), **`cf`** (Cloudflare R2 `r2://...`), **`ssh`** (`user@host:/path`), or **`off`**. Fails closed (exit `3`) if unset. |
+| **1. Independent Directory** | Stored in a dedicated `<harbor_root>/` directory; refuses initializing inside `.git` roots or source folders (`src/`, `lib/`, `tests/`). |
+| **2. Immutable Blueprint & Raw Sessions** | Freezes verbatim `blueprint/original_blueprint.md`, `dag.json`, `raw_prompt.md`, and append-only `rawsessions/<sid>/raw_transcript.jsonl` + `atif_v2.json` for every agent and subagent. |
+| **3. Per-Item Execution Binding** | Records parent/subagent sessions, workspace snapshots, solution artifacts, receipts, and `inspiration_links.json` under `items/<item_id>/`. |
+| **4. DAG-Hole Audit & Reconstruction** | Detects cross-branch inspirations (e.g. `b3e-math` theorem using a lemma from an unlinked branch), hollow skipped nodes, missing ancestors, and orphan sessions — then reconstructs spoiler-free Harbor capsules (`capsules/<id>/{task.toml,instruction.md,environment/,workspace/,solution/solve.sh,tests/test.sh,trajectories/trajectory.json,result.json}`), `dag_augmented.json`, read-only `/app/context/`, and `SHA256SUMS` without mutating `original_blueprint.md` or `rawsessions/`. |
+
+```bash
+bin/b3ehive harbor init --task-id run_01 --harbor-dir ./harbor/run_01 --storage local --blueprint BLUEPRINT.md
+bin/b3ehive harbor record-session --harbor-dir ./harbor/run_01 --session-id s1 --item-id ITEM-1 --transcript raw.jsonl
+bin/b3ehive harbor record-item --harbor-dir ./harbor/run_01 --item-id ITEM-1 --agent-session s1 --oracle-cmd "make test"
+bin/b3ehive harbor audit-holes --harbor-dir ./harbor/run_01
+bin/b3ehive harbor materialize --harbor-dir ./harbor/run_01
+bin/b3ehive harbor validate --harbor-dir ./harbor/run_01
+bin/b3ehive harbor archive --harbor-dir ./harbor/run_01 --storage cf --dest r2://my-bucket/harbor --dry-run
+```
+
+---
+
+## 7. Formal Verification & Verified Benchmarks
+
+### Dual Ring-0 / Formal Verification Kernels
+
+| Kernel | Location | Toolchain & Scope | Verification Command |
+|---|---|---|---|
+| **Lean 4.34 Stack & Oracle Verifier** | [`formal/b3elean/`](formal/b3elean/) | Zero-Mathlib Lean `v4.34.0`: 10 theorems certifying global DAG acyclicity, `dag_ordered` path non-interference, layer boundaries, Occam factoring, empirical LOC bounds, and standard-axiom allowlist via `leanchecker`. | `bin/b3ehive verify-lean self-check` |
+| **Ring-0 RaisinLang NGP + PERFITRSI Kernel** | [`formal/raisin_ngp_rsi/`](formal/raisin_ngp_rsi/) | Zero-import, zero-libc, zero-syscall `.rsn`: 12 embedded `RaisinTT` theorems (`refl`, `bv_norm`, `dbm_decide`), native Apple Silicon Mach-O `.dylib` & x86-64 ELF `.so` compilation, verified `< 1e-11` (`1.39e-17`) parity with Python stdlib. | `bin/b3ehive verify-raisin` |
+
+### Verified Lean 4 Benchmark Clearance (`b3e-math-macro` + `b3e-math-micro`)
+
+Answer-free (`no_answer` / `with_boolean_answer`) campaigns using standard axioms `{propext, Classical.choice, Quot.sound}` only, zero `sorry`/`admit`/`native_decide`:
+
+| Benchmark | Toolchain | Solved / Scope | Bug Disproofs (`.lean`) | `0 set_option` | Verification Status |
+|---|---|---:|---:|---|---|
+| **PutnamBench** (`lean-nosolution`) | Lean `v4.33.1` | **672 / 672 (100.0%)** | 0 (0 edits) | Yes | **Cleared · S+ Verified** (Master zero-trust + `246/246` answer faithfulness + Ring-0 `raisin-lean` dual-kernel + SHA-256) |
+| **IMO-LeanProofBench v2** | Lean `v4.27.0` | **60 / 60 (100.0%)** | 0 | 60 / 60 | Master zero-trust `A+` cleared; S+ dual-file `defeq` finalizing |
+| **FATE-M** | Lean `v4.16.0` | **148 / 150 (100% provable)** | **2 / 2** | 148 / 148 | Master zero-trust `A+` cleared; S+ official `verify.py` + `defeq` finalizing |
+| **FATE-H** | Lean `v4.16.0` | **98 / 100 (100% provable)** | **2 / 2** | 98 / 98 | Master zero-trust `A+` cleared; S+ official `verify.py` + `defeq` finalizing |
+| **CombiBench** | Lean `v4.24.0` | **83 / 100 (100% provable)** | **17 / 17** | 83 / 83 | Master zero-trust `A+` cleared (`39/39` explicit `*_solution`); S+ finalizing |
+| **FATE-X** | Lean `v4.16.0` / `v4.19.0` | **92 / 100 (100% provable)** | **8 / 8** | 89 / 92 | Master zero-trust `A+` cleared; 3 `set_option` refactors + S+ `defeq` finalizing |
+| **Lean-Eval SV** | Lean `v4.36.0` | **2 / 2 (100.0%)** | 0 | 2 / 2 | Master zero-trust `A+` cleared; S+ sandboxed comparator finalizing |
+
+---
+
+## 8. CLI Reference & Quality Gates
+
+| Command | Purpose |
+|---|---|
+| `bin/b3ehive --version` | Print installed release version (`3.5.0`). |
+| `bin/b3ehive compete --question-type TYPE [--mock] "task"` | Run a bounded proposal competition (`B3EHIVE_AGENT_RUNNER` or `--mock`). |
+| `bin/b3ehive optimize <ngp-*\|rsi-*\|rubric-*\|blind-*>` | Run Macro-NGP `6:3:1`, PERFITRSI gates/early-stop/study-lock, rubric (`linear`/`well-v1`), or blind-review helpers. |
+| `bin/b3ehive harbor <prompt-storage\|init\|record-session\|record-item\|audit-holes\|materialize\|validate\|archive\|status>` | Record, audit DAG holes, reconstruct Harbor 1.0 + ATIF v2 capsules, validate, and archive to `local` / `cf` / `ssh`. |
+| `bin/b3ehive validate <stack\|boundaries\|export-ir> MANIFEST` | Validate multi-layer blueprint stacks, boundaries, empirical LOC, and export canonical JSON IR. |
+| `bin/b3ehive gantt MANIFEST [--check]` | Render or verify read-only same-name `*_Gantt.md` projections. |
+| `bin/b3ehive verify-lean <stack\|oracle\|self-check>` | Certify a blueprint stack or Lean oracle via `formal/b3elean/` + `leanchecker`. |
+| `bin/b3ehive verify-raisin` | Check `formal/raisin_ngp_rsi/`, prove 12 `RaisinTT` theorems, and verify native FFI parity. |
+| `bin/b3ehive doctor [--repo PATH]` | Detect stale skill installations or version-drifted controllers. |
+| `bin/b3ehive sync` / `bin/b3ehive lint` / `bin/b3ehive check` | Sync shared contracts & plugins, lint all 7 skills, or run the full verification suite (`scripts/check_all.sh`). |
+
+Policy evaluations ([`evals/scenarios.json`](evals/scenarios.json)) cover **35 scenarios** (code, Chinese, non-code, and adversarial — including Harbor DAG-hole completion and PERFITRSI alpha-spending / holdout protection), paired with `evals/rsi_gate_check.py`.
+
+---
+
+## 9. Documentation, Layout & History
+
+### Documentation Map
+
+- **Start:** [Getting Started](docs/getting-started.md) · [Skill Selection](docs/skill-selection.md) · [Core Concepts](docs/concepts.md)
+- **v3.5 Features:** [Harbor & DAG-Hole Completion](docs/harbor.md) · [Unified RSI & Macro-NGP + RaisinLang](docs/rsi-and-macro-ngp.md) · [PERFITRSI Research Dossier](docs/research/perfitrsi_runtime_and_statistical_gate_research.md)
+- **Engineering & Scoring:** [Blueprint Grammar](docs/blueprint.md) · [Multi-Layer, Factoring & Lean 4](docs/multi-layer-and-anti-cartesian.md) · [Rubric (`linear` & `well-v1`)](docs/rubric.md)
+- **Platforms & Style:** [Agent Platforms (9)](docs/agent-platforms.md) · [Codex Plugin](docs/codex-plugin.md) · [v1 → v2 Migration](docs/migration-v1-v2.md) · [Writing Style](docs/writing-style.md)
+
+### Repository Layout
+
+```text
+core/                 Shared contracts (core.md, harbor.md, substrate-cron.md) synced into all 7 skills
+formal/b3elean/       Zero-Mathlib Lean v4.34.0 formal verifier (10 theorems)
+formal/raisin_ngp_rsi/ Ring-0 RaisinLang (.rsn) Macro-NGP + PERFITRSI kernel (12 RaisinTT theorems)
+*-cron-builder/       Five domain-agnostic core skills (compete, execution, learn, optimization, looper)
+b3e-math-{macro,micro}/ Two bundled Lean 4 formal-math companion skills
+bin/ & scripts/       Unified CLI, harbor_recorder.py, verify_raisin.sh, sync, lint, install, check_all.sh
+evals/ & tests/       35 policy scenarios, rsi_gate_check.py, and 77 unit & parity tests
+templates/ & examples/ Blueprint, stack, oracle, rubric, PERFITRSI policy templates & RSI prompt
+plugins/b3ehive/      Codex & Antigravity native plugin bundle
+docs/                 Paired English & Simplified Chinese manuals + research dossiers
+```
+
+### Release History
 
 <details>
-<summary><b>v3.3.0 — −74.5% entry compaction, quadratic-well rubric (<code>well-v1</code>), and stricter acceptance</b></summary>
+<summary><b>v3.5.0 — Normative Harbor Recording (DAG-Hole Reconstruction), Unified Macro-NGP (6:3:1) + PERFITRSI + RaisinLang RSI, Reorganized Docs</b></summary>
 
-- Reduced the five core entry files from **9,047 to 2,304 `o200k_base` tokens (−74.5%)** while keeping all six optimization modes.
-- Added opt-in `well-v1` potential scoring to direct and Cartesian rubrics (`mid / mid` = 50, `good / poor` = 29.29 under equal weights).
-- Tightened acceptance: missing evidence downgrades to `poor`, ties with the verified best revert, NGP drops catastrophic probes before grace, blind review strips source paths and drops self-votes/duplicates.
-- **Upgrading from v3.2:** pass the full digest from `rubric-validate` via `rubric-score --expected-sha`; open a fresh ledger for new digests or legacy short hashes; replay baselines before switching formulas ([docs/rubric.md](docs/rubric.md)).
+- Added switchable, default-on `Harbor 1.0` + `ATIF v2` recorder (`bin/b3ehive harbor`, `core/harbor.md`) with mandatory per-task cold-storage prompt (`local` / `cf` / `ssh` / `off`), standalone directory, immutable blueprint + `rawsessions/`, and automated DAG task-hole detection & capsule reconstruction.
+- Merged `ngp-boost` and `rsi` into one switchable multi-round engine (`B3_MACRO_NGP`, `B3_RSI_GATE`, `B3_EXACT_EARLY_STOP`, `B3_RAISIN_ENGINE`): Macro-NGP `6:3:1` + MAD-robust Huberized advantage + PERFITRSI v0.13.0 exact review gate / alpha-spending / zero-loss early stopping / holdout study lock + Ring-0 RaisinLang native kernel (`formal/raisin_ngp_rsi/`).
+- Reorganized `README.md` and `README.zh-CN.md`; added `docs/harbor{,.zh-CN}.md`, `docs/rsi-and-macro-ngp{,.zh-CN}.md`, `tests/test_harbor.py`, and `tests/test_rsi_ngp_raisin.py`.
 
 </details>
 
 <details>
-<summary><b>v3.2.0 — Six-mode <code>optimization</code> engine + Antigravity / Pi / OMP portability</b></summary>
+<summary><b>v3.3.0 — −74.5% Entry Compaction, Quadratic-Well Rubric (<code>well-v1</code>), Bundled <code>b3e-math</code> Skills</b></summary>
 
-| Mode / Area | v3.1.0 | v3.2.0 |
-|---|---|---|
-| Mode 1 (`open`) | — | Open-ended `self-grill -> patch blueprint (minor-append) -> fix -> master re-run` repeated `N` rounds (`open_rounds.tsv`) |
-| Mode 1.X (`ngp-boost`) | — | Non-Greedy Probing Boost over bounded candidate zoo (`size Z`): `3 good` (`3x` accelerate) / `1 bad` (inhibit & contrastive repulsion) / `1 weird` (bounded trial + grace) |
-| Mode 2 (`rubric`) | — | Frozen weighted `rubric.json` (optional Cartesian axis product + `excluded_cells`), graded `good`/`mid`/`poor` with evidence and `veto` gates (`rubric_scores.tsv`) |
-| Mode 3 (`blind-review`) | — | Runs `open` for `N` rounds untouched, then seals and runs anonymized independent blind review after `open_phase_complete: true` to catch over-optimization |
-| Optimization CLI | — | `bin/b3ehive optimize <ngp-init\|ngp-plan\|ngp-update\|rubric-cartesian\|rubric-validate\|rubric-score\|blind-seal\|blind-unseal>` |
-| Agent platforms | 6 portable targets | Added first-class **Antigravity (`agy`)**, **Pi (`pi`)**, and **OMP (`omp`)** install roots, runner contracts, `doctor` checks, and native Antigravity plugin (`plugins/b3ehive/plugin.json`) |
+- Compacted the five core entry files from 9,047 to 2,304 `o200k_base` tokens (−74.5%); added opt-in `well-v1` potential scoring (`mid/mid = 50`, `good/poor = 29.29`); tightened missing-evidence, tie-revert, NGP catastrophe, and blind-review checks.
+- Bundled `b3e-math-macro` and `b3e-math-micro` with the 5-gate S+ verification protocol (`PutnamBench 672/672 S+ Verified`).
 
 </details>
 
 <details>
-<summary><b>v3.1.0 — Empirical LOC anti-paper-budget gate & strengthened Lean 4 proof</b></summary>
+<summary><b>v3.2.0 — Six-Mode Optimization Engine + Antigravity / Pi / OMP Portability</b></summary>
 
-| Area | v3.0.0 | v3.1.0 |
-|---|---|---|
-| LOC budget gate | Optional `budget: loc<N <= 5000` string check | `budget_enforcement: "empirical"` (`--strict-budget`) requires `budget`, `est_loc` (`0 < est_loc <= budget <= cap`), and verifiable `estimate_basis` |
-| 1:1 `learn` shard ceiling | Unchecked | Requires `source_files` on 1:1 `Docs/learn/` shards with `source_files * min_loc_per_learn_file <= est_loc <= budget` (default `60` LOC/file) |
-| Monolith breadth & Lean 4 | `ItemsBounded` checked `budgetLoc <= budgetCap` only | Scope-prefix guard (`<= 8` distinct prefixes, `teardown`/`scaffolding` opt-out) + strengthened `B3ELean.ItemsBounded` and Gantt `Est / Budget` telemetry |
+- Added `open`, `ngp-boost` (`3:1:1`), `rubric`, and deferred `blind-review` modes (`optimization_modes.py`), plus first-class Antigravity (`agy`), Pi, and OMP support with native Antigravity plugin manifest.
 
 </details>
 
 <details>
-<summary><b>v3.0.0 & v2.0.0 — Multi-layer stacks, Occam factoring, Lean 4.34 verifier, and v2 architecture</b></summary>
+<summary><b>v3.1.0, v3.0.0 & v2.0.0 — Empirical LOC Gates, Multi-Layer Stacks, Occam Factoring, Lean 4.34 Verifier, v2 Architecture</b></summary>
 
-| Area | v2.3.1 | v3.0.0 |
-|---|---|---|
-| Blueprint topology | Single flat blueprint | Single blueprint or three-tier stack (`master` / `platform` / `leaf` via `blueprint_stack.json`) |
-| Factoring principle | — | Occam factoring (`core/core.md`): target 2,000–5,000 LOC items; promote to `platform` only when `k + M + N < M * N` |
-| Boundary checks | Manual | `bin/b3ehive validate stack \| boundaries \| export-ir` (`dag_ordered` path non-interference, zero `leaf ↛ leaf` and `platform ↛ leaf`, Rule-of-Two) |
-| Formal verification | — | In-repo `formal/b3elean/` (Lean `v4.34.0`, zero Mathlib): `bin/b3ehive verify-lean stack \| oracle \| self-check`, `leanchecker`, and standard-axiom allowlist |
-
-| v1 → v2 Shift | v1 | v2 |
-|---|---|---|
-| SKILL.md bodies | 11,461 words | 3,432 words |
-| `execution` load per call | ~11.1k tokens | ~3.0k tokens |
-| Shared contract | ~3.8k tokens inside looper | ~1.1k tokens (`core` + `loop`, synced into each skill) |
-| Acceptance | Self-test + repo gates | Per-item oracle, receipts, master re-run, fresh inputs |
-| Checks | Vocabulary presence | Structure & lexicon lint, unit tests, behavior evals |
+- `v3.1.0`: empirical `est_loc` / `estimate_basis` / `source_files` LOC anti-paper-budget gates and strengthened `B3ELean.ItemsBounded`.
+- `v3.0.0`: three-tier `master` / `platform` / `leaf` stacks, Occam anti-Cartesian factoring, `formal/b3elean/` Lean `v4.34.0` verifier.
+- `v2.0.0`: unified `core v2` + `loop v2` across five core skills, oracle-first receipts, structure/lexicon linting, and `b3ehive doctor`.
 
 </details>
 
-## Repository Layout
+---
 
-- `core/`: shared law (`core.md`) and portable substrate guide (`substrate-cron.md`)
-- `formal/b3elean/`: zero-Mathlib Lean `v4.34.0` formal specification and certified checker
-- `*-cron-builder/`: the five domain-agnostic core skills
-- `b3e-math-macro/` & `b3e-math-micro/`: the two bundled `b3ehive`-compatible Lean 4 formal-math companion skills
-- `evals/`: behavior scenarios and ablation matrix
-- `examples/`: recursive self-improvement (RSI) example prompt
-- `templates/`: blueprint, oracle, rubric, canon, and instruments templates
-- `tests/`: unit tests for compete, optimization modes, stack validation, Lean 4, platforms, and lint
-- `scripts/`: install, sync, lint, and full verification checks
-- `plugins/b3ehive/`: Codex & Antigravity plugin bundle (`.codex-plugin/plugin.json` + `plugin.json`)
-- `docs/`: [concepts](docs/concepts.md), [blueprint](docs/blueprint.md), [platforms](docs/agent-platforms.md), [Codex plugin](docs/codex-plugin.md), [getting started](docs/getting-started.md), [skill selection](docs/skill-selection.md), [rubric](docs/rubric.md), [migration](docs/migration-v1-v2.md), and [writing style](docs/writing-style.md)
-
-## Name And License
+## Name & License
 
 `b3` = Blueprint, Batch, Behavior. `hive` = swarm intelligence.
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.5.0 — 2026-12-30
+
+- **Optional Normative Harbor Recording & DAG-Hole Reconstruction (`B3_HARBOR=on|off`, default `on`)**:
+  - New shared contract `core/harbor.md` synced into all 7 skills (`references/harbor.md`) and enforced by `scripts/sync_core.sh`, `scripts/lint_skills.py`, and `scripts/validate_execution_transport.sh`.
+  - New zero-dependency CLI engine `scripts/harbor_recorder.py` (`bin/b3ehive harbor <prompt-storage|init|record-session|record-item|audit-holes|materialize|validate|archive|status>`):
+    - **Rule 0**: switchable (default `on`), fails closed (exit `3`) with a structured user prompt if cold-storage target (`local` | `cf` Cloudflare R2 | `ssh` remote host | `off`) is not confirmed for an independent task.
+    - **Rule 1**: enforces an independent standalone Harbor directory outside repo roots and source trees.
+    - **Rule 2**: freezes immutable `blueprint/original_blueprint.md`, `dag.json`, `raw_prompt.md`, and append-only verbatim `rawsessions/<session_id>/raw_transcript.jsonl` + `atif_v2.json`.
+    - **Rule 3**: links parent agents, subagents (`parent_session_id`), workspace baselines, receipts, and `inspiration_links.json` under `items/<item_id>/`.
+    - **Rule 4**: detects 5 classes of DAG task holes (`cross_branch_inspiration`, `missing_item_session`, `unmet_dependency_capsule`, `orphan_session`, `missing_replay_surface`) and reconstructs spoiler-free Harbor 1.0 capsules (`capsules/<item_id>/`), `blueprint/dag_augmented.json`, read-only `/app/context/`, causally stitched `ATIF-v2` trajectories, `SHA256SUMS`, and `local`/`cf`/`ssh` cold-storage archives without mutating `original_blueprint.md` or `rawsessions/`.
+- **Unified Multi-Round RSI & Macro-NGP (`6:3:1`) + PERFITRSI v0.13.0 + Ring-0 RaisinLang Kernel**:
+  - Elegantly merged `ngp-boost` and recursive self-improvement (`rsi`) into one switchable multi-round state machine (`optimization-cron-builder/scripts/optimization_modes.py`, `references/rsi-mode.md`, `references/ngp-boost-mode.md`):
+    - **Macro-NGP `6 good / 3 bad / 1 weird` (`B3_MACRO_NGP=on|off`)**: scales exploration to 6 diverse good lanes, 3 orthogonal bad/sentinel/repulsion anchors, and 1 grace-protected weird lane, paired with **MAD-guarded Huberized robust advantage (`[-3.5, +3.5]`)** immune to extreme single-probe outliers. Legacy Micro `3:1:1` remains switch-compatible.
+    - **PERFITRSI v0.13.0 Fusion (`B3_RSI_GATE=on|off`, `B3_EXACT_EARLY_STOP=on|off`)**: adds `rsi-init`, `rsi-plan`, `rsi-step`, `rsi-gate` (exact mode-scaled binomial upper tail, Clopper-Pearson Bonferroni 95% paired CI, paired Hoeffding bound, telescoping $\alpha/(i(i+1))$ spending, protected-group/cost/latency guards), `rsi-screen` (exact zero-loss `(required, control)` early-stopping screen with cross-round `SessionHistory` cache), `rsi-study-lock` (single-unblind holdout confirmation lock), Law-7 `--instrument-cadence K`, `evals/rsi_gate_check.py`, `templates/perfitrsi-policy.json`, and `looper-cron-builder/references/substrate-perfitrsi.md`.
+    - **Ring-0 RaisinLang Kernel (`B3_RAISIN_ENGINE=auto|raisin|python|off`)**: added zero-import, zero-libc, zero-syscall `formal/raisin_ngp_rsi/ngp_rsi_kernel.rsn` (12 embedded `RaisinTT` theorems, native Apple Silicon Mach-O `.dylib` / Linux x86-64 ELF `.so` compilation via `raisin-arm64`/`raisin`), Python `ctypes` bridge (`raisin_bridge.py`) with bit-equivalent stdlib mirror (`1.39e-17` verified max abs diff), and `bin/b3ehive verify-raisin` (`scripts/verify_raisin.sh`, wired into `scripts/check_all.sh`).
+- **Reorganized Documentation & Tests**:
+  - Reorganized `README.md` and `README.zh-CN.md` end to end for `v3.5.0`; added paired guides `docs/harbor{,.zh-CN}.md` and `docs/rsi-and-macro-ngp{,.zh-CN}.md`; retained upstream research dossier `docs/research/perfitrsi_runtime_and_statistical_gate_research.md`.
+  - Added `tests/test_harbor.py`, `tests/test_rsi_ngp_raisin.py`, and 3 new policy eval scenarios (`execution-8`, `optimization-12`, `optimization-13`) in `evals/scenarios.json` (`77` total unit tests passing).
+
 ## Bundled Companion Skills (`b3e-math`) — 2026-12-27
 
 - Added two bundled Lean 4 formal-math companion skills 100% compatible with

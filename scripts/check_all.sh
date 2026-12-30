@@ -23,4 +23,7 @@ for f in bin/b3ehive scripts/*.sh; do bash -n "$f"; done
 if command -v lake >/dev/null && [[ "${B3_FORMAL_VERIFIER:-auto}" != "off" ]]; then
   python3 execution-cron-builder/scripts/verify_lean.py self-check
 fi
+if [[ "${B3_RAISIN_ENGINE:-auto}" != "off" ]]; then
+  bash scripts/verify_raisin.sh
+fi
 echo "All b3ehive checks passed."

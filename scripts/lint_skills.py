@@ -88,8 +88,9 @@ def sentences(text):
 def main():
     core_src = ROOT / "core" / "core.md"
     sub_src = ROOT / "core" / "substrate-cron.md"
+    harbor_src = ROOT / "core" / "harbor.md"
     loop_src = ROOT / "looper-cron-builder" / "loop.md"
-    for p in (core_src, sub_src, loop_src):
+    for p in (core_src, sub_src, harbor_src, loop_src):
         if not p.is_file():
             err(f"missing shared source {p.relative_to(ROOT)}")
     shared = set()
@@ -129,7 +130,7 @@ def main():
                 err(f"{md.relative_to(ROOT)}: references must stay inside the skill (no ../)")
 
         refs = d / "references"
-        for name, src in (("core.md", core_src), ("substrate-cron.md", sub_src)):
+        for name, src in (("core.md", core_src), ("substrate-cron.md", sub_src), ("harbor.md", harbor_src)):
             copy = refs / name
             if not copy.is_file() or copy.read_bytes() != src.read_bytes():
                 err(f"{skill}: references/{name} differs from core/{name}; run scripts/sync_core.sh")

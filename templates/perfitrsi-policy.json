@@ -1,0 +1,24 @@
+{
+  "min_pairs": 30,
+  "gain_bps": 500,
+  "protected_bps": 200,
+  "cost_bps": 1000,
+  "alpha_bps": 500,
+  "primary_metric": "passed",
+  "cost_metric": "loaded_tokens",
+  "protected_metrics": [],
+  "measurement": {
+    "repeats": 0,
+    "judge_version": null,
+    "latency_metric": "wall_ms",
+    "groups": [
+      "execution",
+      "compete",
+      "optimization",
+      "learn",
+      "looper"
+    ],
+    "min_group_pairs": 6,
+    "max_group_loss_bps": 100
+  }
+}

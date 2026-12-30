@@ -77,6 +77,29 @@ mapped to an isolated workspace or clean patch/delta off the base anchor SHA):
   winners minus negative-advantage inhibited losers (`d_NGP = winners - losers`)
   and gate any promoted change strictly on oracle re-measurement.
 
+## Macro-NGP (`6 Good / 3 Bad / 1 Weird`) & RaisinLang Switch (v3.5.0)
+
+`ngp-boost` shares one unified engine with Mode 4 (`rsi`, `references/rsi-mode.md`):
+
+- **Switchable Macro-NGP (`--macro-ngp on` / `--profile macro-6-3-1`)**:
+  scales the portfolio to **`6 good / 3 bad / 1 weird`** (`10` slots: `6`
+  orthogonal exploit/recombination/refinement/hardening lanes, `3` distinct
+  negative-boundary/regression-sentinel/repulsion anchors, `1` protected weird
+  moonshot), switches advantage scoring to **MAD-guarded Huberized clipping
+  (`[-3.5, +3.5]`)** so a single extreme outlier cannot distort the zoo, and
+  retains up to 3 orthogonal repulsion anchors in `contrastive_hint`.
+- **Legacy Micro-NGP (`--macro-ngp off` / `--profile micro-3-1-1`)**: keeps the
+  exact v3.3 `3:1:1` (`5`-slot) behavior for backward compatibility.
+- **Ring-0 RaisinLang Kernel (`--engine auto|raisin|python|off`, `B3_RAISIN_ENGINE`)**:
+  executes slot allocation, robust advantage, and optional PERFITRSI gates in
+  the verified Ring-0 `.rsn` kernel (`formal/raisin_ngp_rsi/ngp_rsi_kernel.rsn`)
+  with a bit-equivalent Python stdlib fallback (`< 1e-11` verified parity).
+- **Optional PERFITRSI Gate (`--rsi-gate on|off`)**: turn on statistical
+  admission (`rsi-gate`), telescoping $\alpha/(i(i+1))$, and exact early
+  stopping (`rsi-screen`) directly inside `ngp-init` / `ngp-update`, or use
+  `rsi-init` / `rsi-plan` / `rsi-step` for multi-round RSI with Law-7
+  instrument-loop cadence.
+
 ## Mechanical CLI
 
 Use the bundled helper (exposed via `bin/b3ehive optimize`):
@@ -87,13 +110,13 @@ Each results candidate needs a finite numeric `score` and an explicit boolean
 floor even a passing probe loses its survivor slot.
 
 ```bash
-# 1. Initialize bounded zoo (size Z)
-bin/b3ehive optimize ngp-init --zoo-size 6 --grace-rounds 2 --out ngp_zoo_state.json
+# 1. Initialize bounded zoo (Micro 3:1:1 legacy or Macro 6:3:1 with RaisinLang)
+bin/b3ehive optimize ngp-init --zoo-size 6 --grace-rounds 2 --macro-ngp on --engine auto --out ngp_zoo_state.json
 
-# 2. Plan next round's 3-good / 1-bad / 1-weird probing slots
+# 2. Plan next round's probing slots (6:3:1 macro or 3:1:1 micro)
 bin/b3ehive optimize ngp-plan --state ngp_zoo_state.json --round 1 --out round1_plan.json
 
-# 3. Update zoo after disjoint scout oracle evaluation
+# 3. Update zoo after disjoint scout oracle evaluation (optional --paired-eval for PERFITRSI gate)
 bin/b3ehive optimize ngp-update \
   --state ngp_zoo_state.json \
   --results round1_results.json \

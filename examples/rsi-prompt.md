@@ -70,12 +70,12 @@ lessons added and activated; instrument changes with their measured effect.
 |---|---|
 | canon, lessons | learn `canon` mode; `scripts/find_lesson.py` |
 | blueprint, oracle-first item | execution; core law 2 |
-| hypotheses in lanes | compete; loop shape `lanes`; direction and mechanism distance |
-| measurement and ratchet | optimization `measured` mode; `B3_STATS`; loop v2 ratchet |
+| multi-round Macro-NGP (`6:3:1`) probing | optimization `rsi` mode (`rsi-init`, `rsi-plan`, `rsi-step`) + Ring-0 RaisinLang (`B3_RAISIN_ENGINE`) |
+| exact early stopping & statistical gate | PERFITRSI `rsi-screen`, `rsi-gate` ($\alpha/(i(i+1))$ + Clopper-Pearson/Hoeffding), `rsi-study-lock` |
 | independent review | loop shape `review`; compete blind review |
-| retention | lesson ledger; master acceptance |
-| result routing, replan obligation, pause | loop v2 results; looper governance |
-| instrument loop | core law 7; compete shadow mode; `evals/` ablation |
+| retention & Harbor archival | lesson ledger; master acceptance; `bin/b3ehive harbor` (default on; ask `local`/`cf`/`ssh`/`off`, DAG-hole completion) |
+| result routing, replan obligation, pause | loop v2 results; looper governance (optional `substrate-perfitrsi.md`) |
+| instrument loop | core law 7; `rsi-init --instrument-cadence K`; `evals/rsi_gate_check.py` |
 
 ## Variants
 

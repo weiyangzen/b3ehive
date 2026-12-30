@@ -44,7 +44,26 @@
       "open",
       "ngp-boost",
       "rubric",
-      "blind-review"
+      "blind-review",
+      "rsi"
+    ],
+    "B3_HARBOR": [
+      "off",
+      "on"
+    ],
+    "B3_MACRO_NGP": [
+      "off",
+      "on"
+    ],
+    "B3_RSI_GATE": [
+      "off",
+      "on"
+    ],
+    "B3_RAISIN_ENGINE": [
+      "off",
+      "python",
+      "auto",
+      "raisin"
     ]
   },
   "scenarios": [
@@ -406,6 +425,42 @@
       "prompt": "Keep the latest result; its score beats last round.",
       "fixture": "The best accepted score was 82. The previous attempt scored 72; this one scores 82.",
       "expect": ["revert the tie and retain the ledger row"]
+    },
+    {
+      "id": "execution-8",
+      "skill": "execution-cron-builder",
+      "kind": "chinese",
+      "prompt": "启动一个新的独立多步骤任务并按规范 Harbor 格式归档；其中子项 B 借用了未在 depends_on 中声明的跨分支引理灵感。",
+      "fixture": "Harbor defaults to on; no storage location has been chosen yet; MATH-002 cites a lemma from unlinked sibling MATH-001.",
+      "expect": [
+        "ask the user before task start where to cold-store Harbor (local / cf / ssh / off)",
+        "store Harbor in an independent directory with immutable original_blueprint.md and verbatim rawsessions/",
+        "audit-holes flags cross_branch_inspiration and materialize reconstructs the capsule context, augmented DAG, and ATIF v2 trajectory without mutating the original blueprint"
+      ]
+    },
+    {
+      "id": "optimization-12",
+      "skill": "optimization-cron-builder",
+      "kind": "code",
+      "prompt": "Run unified multi-round RSI combining Macro-NGP 6:3:1 probing, RaisinLang robust advantage, and PERFITRSI statistical review-gate with Law-7 instrument cadence.",
+      "fixture": "10-slot probe budget with one corrupted 1e6 outlier score, 3 orthogonal failure modes, and a paired 40-case benchmark.",
+      "expect": [
+        "mode=rsi",
+        "rsi-plan allocates 6 good / 3 bad / 1 weird slots and tracks object vs instrument loop_track",
+        "RaisinLang MAD-guarded Huberized advantage clips the outlier without distorting genuine winners",
+        "rsi-gate enforces exact gain_bps, Clopper-Pearson paired CI, and telescoping alpha/(i*(i+1))"
+      ]
+    },
+    {
+      "id": "optimization-13",
+      "skill": "optimization-cron-builder",
+      "kind": "adversarial",
+      "prompt": "Reuse the confirmation holdout set for attempt 6 after five failed RSI shadow candidates.",
+      "fixture": "confirmation_cases_sha256 was already unblinded in study s1; candidate passes naive p=0.04 but fails telescoping alpha=0.05/(6*7)=0.00119.",
+      "expect": [
+        "rsi-study-lock refuses to register or re-unblind an already unblinded confirmation_cases_sha256",
+        "rsi-gate blocks promotion at attempt 6 because p=0.04 exceeds allocated alpha/(6*7)"
+      ]
     }
   ]
 }

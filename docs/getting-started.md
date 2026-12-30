@@ -9,8 +9,8 @@ This page gives a short path from installation to a first skill call.
 b3ehive is a set of five core portable skills plus two bundled `b3e-math` Lean 4 formal-math companion skills. Every skill shares the same core law (`core v2`), attempt loop (`loop v2`), and evidence rules.
 
 A skill is an agent instruction set. It is not a new `b3ehive` subcommand.
-The current CLI provides `compete`, `optimize`, `validate`, `gantt`,
-`verify-lean`, `doctor`, `sync`, `lint`, and `check`.
+The current CLI provides `compete`, `optimize`, `harbor`, `validate`, `gantt`,
+`verify-lean`, `verify-raisin`, `doctor`, `sync`, `lint`, and `check`.
 
 ## Choose an Install Path
 

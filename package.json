@@ -1,9 +1,9 @@
 {
   "name": "b3ehive",
   "slug": "b3ehive",
-  "displayName": "b3ehive - Five Core Swarm Skills + b3e-math Companion Skills",
-  "version": "3.3.0",
-  "description": "Five portable core agent swarm skills (compete, execution, learn, optimization, looper) plus two bundled b3e-math Lean 4 formal-math companion skills (b3e-math-macro, b3e-math-micro) fully compatible with b3ehive core v2 and loop v2 across Codex, Cursor, Grok Build, opencode, OpenClaw, Hermes, Antigravity, Pi, and OMP.",
+  "displayName": "b3ehive - Five Core Swarm Skills + Harbor + Unified Macro-NGP/PERFITRSI + b3e-math",
+  "version": "3.5.0",
+  "description": "Five portable core agent swarm skills (compete, execution, learn, optimization with Macro-NGP 6:3:1 + PERFITRSI + RaisinLang RSI, looper), optional normative Harbor recorder with DAG-hole reconstruction, and two bundled b3e-math Lean 4 companion skills across nine agent platforms.",
   "author": "weiyangzen",
   "license": "LicenseRef-MITNC-1.0",
   "homepage": "https://github.com/weiyangzen/b3ehive",
@@ -61,7 +61,12 @@
     "b3e-math-macro",
     "b3e-math-micro",
     "theorem-proving",
-    "mathlib"
+    "mathlib",
+    "harbor",
+    "atif-v2",
+    "perfitrsi",
+    "raisinlang",
+    "macro-ngp"
   ],
   "engines": {
     "openclaw": ">=2026.2.0"

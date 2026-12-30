@@ -12,4 +12,4 @@ First `references/core.md` (core v2) + `loop.md` (loop v2). Use only for explici
 3. Parent classifies evidence. Primary reward clears no-reward count; secondary lowers it (new evidence IDs/keys, not renames/replay); negative/empty raises it. No state transition → record no-spend closeout. Never repeat unrewarded strategy. Replan before stall pause; unresolved third stall pauses.
 4. Sanitize `Docs/looper/`; private state only ignored `.b3ehive/looper/` or `.cron/`. Generate broker, allocator, gates, signals, runner, ledgers, ROI, space guard, installer and cleanup per `references/substrate-cron.md`. Validate schemas, `VALIDATE_ONLY=1`, tiny manual tick, budget and `references/privacy-checklist.md` before install. Cleanup only after leases, spend, nested work, attachments and signals settle.
 
-`B3_LOOPER_GOVERNANCE=off`: leases only. History: `references/lessons.md`.
+`B3_LOOPER_GOVERNANCE=off`: leases only. Durable PERFITRSI backend: `references/substrate-perfitrsi.md`. Harbor: `references/harbor.md` (default on; ask local/cf/ssh/off per task). History: `references/lessons.md`.

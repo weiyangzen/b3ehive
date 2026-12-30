@@ -36,6 +36,7 @@ Never schedule a multi-leaderboard campaign board-by-board or grade difficulty b
 - `references/core.md` — b3ehive Seven Laws and authority verb lexicon (`core v2`)
 - `references/loop.md` — shared attempt loop, ratchet, and stall governance (`loop v2`)
 - `references/substrate-cron.md` — portable runners, tmux/cron transport, and space guards
+- `references/harbor.md` — optional Harbor recording (default on; ask local/cf/ssh/off per campaign; audit and reconstruct cross-board lemma DAG holes)
 - `references/dag-and-priority.md` — `T1–T7` clustering, `CatCore` compression, `D0–D4` grading, unified `M`-slot scheduler, escalation ladder, and priority presets
 - `references/corpus-and-ecosystem.md` — Phase-0 zero-contamination contracts, allowed OSS ecosystem, lemma-bank distillation, bug quarantine, and final S+ export
 - `references/lessons.md` — empirical campaign lessons and anti-patterns
