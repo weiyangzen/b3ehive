@@ -238,6 +238,124 @@ class HarborRecorderTests(unittest.TestCase):
         self.assertNotEqual(r_bad_val.returncode, 0)
         self.assertIn("spoiler leak", r_bad_val.stdout)
 
+    def test_posttrain_atif_normalization_harbor10_toml_strict_gate_and_export_sft(self):
+        bp = self.tmp / "BP_PT.md"
+        bp.write_text("- [x] `TASK-001`: Prove Lean Lemma\n- [x] `TASK-BUG`: Disprove Buggy Formalization\n", encoding="utf-8")
+        hdir = self.tmp / "harbor_pt"
+        self.assertEqual(run_harbor(
+            "init", "--task-id", "pt_run", "--harbor-dir", str(hdir),
+            "--storage", "local", "--blueprint", str(bp), "--domain", "lean4_formal_math",
+        ).returncode, 0)
+
+        # Antigravity-style raw transcript (created_at, thinking, MODEL, stringified tool args, GENERIC tool result, top-level tokens)
+        ag_raw = self.tmp / "ag.jsonl"
+        ag_raw.write_text("\n".join([
+            json.dumps({"step_index": 0, "source": "USER", "created_at": "2027-01-02T01:00:00Z", "content": "Solve /Users/dev/secret/Problem.lean"}),
+            json.dumps({
+                "step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "created_at": "2027-01-02T01:00:05Z",
+                "model": "gemini-4-neon-xhigh", "input_tokens": 1200, "cache_read_tokens": 500, "output_tokens": 350,
+                "thinking": "Check Problem.lean first and verify via lake.",
+                "content": "",
+                "tool_calls": [{"name": "read_file", "args": {"Path": "\"/Users/dev/secret/Problem.lean\""}}],
+            }),
+            json.dumps({"step_index": 2, "source": "MODEL", "type": "GENERIC", "created_at": "2027-01-02T01:00:06Z", "content": "theorem foo : True := by sorry"}),
+            json.dumps({
+                "step_index": 3, "source": "MODEL", "type": "PLANNER_RESPONSE", "created_at": "2027-01-02T01:00:10Z",
+                "model": "gemini-4-neon-xhigh", "input_tokens": 1500, "output_tokens": 100,
+                "thinking": "Trivial closes it.", "content": "Proved theorem foo cleanly.",
+            }),
+        ]) + "\n", encoding="utf-8")
+
+        # Codex-style rollout JSONL (response_item + function_call + function_call_output)
+        cx_raw = self.tmp / "codex.jsonl"
+        cx_raw.write_text("\n".join([
+            json.dumps({"timestamp": "2027-01-02T02:00:00Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Disprove TASK-BUG"}]}}),
+            json.dumps({"timestamp": "2027-01-02T02:00:01Z", "type": "response_item", "payload": {"type": "reasoning", "summary": [{"text": "Construct counterexample."}]}}),
+            json.dumps({"timestamp": "2027-01-02T02:00:02Z", "type": "response_item", "payload": {"type": "function_call", "call_id": "cx_1", "name": "shell", "arguments": "{\"cmd\": \"lake env lean\"}"}}),
+            json.dumps({"timestamp": "2027-01-02T02:00:03Z", "type": "response_item", "payload": {"type": "function_call_output", "call_id": "cx_1", "output": "ok"}}),
+        ]) + "\n", encoding="utf-8")
+
+        self.assertEqual(run_harbor(
+            "record-session", "--harbor-dir", str(hdir), "--session-id", "ag_s1",
+            "--item-id", "TASK-001", "--model", "gemini-4-neon-xhigh", "--platform", "antigravity",
+            "--transcript", str(ag_raw),
+        ).returncode, 0)
+        self.assertEqual(run_harbor(
+            "record-session", "--harbor-dir", str(hdir), "--session-id", "cx_s2",
+            "--item-id", "TASK-BUG", "--model", "gpt-6.3-astra", "--platform", "codex",
+            "--transcript", str(cx_raw),
+        ).returncode, 0)
+
+        # Verify lossless ATIF normalization on both platforms
+        ag_atif = json.loads((hdir / "rawsessions/ag_s1/atif_v2.json").read_text(encoding="utf-8"))
+        self.assertEqual(ag_atif["final_metrics"]["total_prompt_tokens"], 2700)
+        self.assertEqual(ag_atif["final_metrics"]["total_completion_tokens"], 450)
+        self.assertEqual(ag_atif["final_metrics"]["total_cached_tokens"], 500)
+        self.assertEqual(ag_atif["steps"][1]["timestamp"], "2027-01-02T01:00:05Z")
+        self.assertEqual(ag_atif["steps"][1]["source"], "agent")
+        self.assertEqual(ag_atif["steps"][1]["reasoning_content"], "Check Problem.lean first and verify via lake.")
+        self.assertEqual(ag_atif["steps"][1]["tool_calls"][0]["arguments"]["Path"], "/Users/dev/secret/Problem.lean")
+        self.assertEqual(ag_atif["steps"][1]["observation"]["results"][0]["content"], "theorem foo : True := by sorry")
+
+        cx_atif = json.loads((hdir / "rawsessions/cx_s2/atif_v2.json").read_text(encoding="utf-8"))
+        self.assertEqual(cx_atif["steps"][2]["tool_calls"][0]["tool_call_id"], "cx_1")
+        self.assertEqual(cx_atif["steps"][2]["tool_calls"][0]["arguments"]["cmd"], "lake env lean")
+        self.assertEqual(cx_atif["steps"][2]["observation"]["results"][0]["source_call_id"], "cx_1")
+
+        # Real workspace, custom buildable Dockerfile, solution, and verifier script
+        ws = self.tmp / "ws_real"
+        ws.mkdir()
+        (ws / "Problem.lean").write_text("theorem foo : True := by sorry\n", encoding="utf-8")
+        sol = self.tmp / "Solution.lean"
+        sol.write_text("theorem foo : True := trivial\n", encoding="utf-8")
+        df_custom = self.tmp / "Dockerfile.custom"
+        df_custom.write_text("FROM ubuntu:24.04\nWORKDIR /app\nCOPY workspace/ /app/workspace/\n", encoding="utf-8")
+        vscript = self.tmp / "verify.py"
+        vscript.write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+
+        self.assertEqual(run_harbor(
+            "record-item", "--harbor-dir", str(hdir), "--item-id", "TASK-001",
+            "--language", "lean4", "--task-kind", "theorem_proof", "--cpus", "4", "--memory", "8G",
+            "--dockerfile-file", str(df_custom), "--workspace-dir", str(ws),
+            "--solution-file", str(sol), "--test-script", str(vscript),
+            "--agent-session", "ag_s1", "--reward", "1.0",
+        ).returncode, 0)
+        self.assertEqual(run_harbor(
+            "record-item", "--harbor-dir", str(hdir), "--item-id", "TASK-BUG",
+            "--language", "lean4", "--task-kind", "formalization_bug_disproof",
+            "--workspace-dir", str(ws), "--solution-file", str(sol), "--test-script", str(vscript),
+            "--agent-session", "cx_s2", "--reward", "1.0",
+        ).returncode, 0)
+
+        self.assertEqual(run_harbor("materialize", "--harbor-dir", str(hdir)).returncode, 0)
+
+        # Verify sectioned Harbor 1.0 task.toml
+        toml_txt = (hdir / "capsules/TASK-001/task.toml").read_text(encoding="utf-8")
+        self.assertIn('version = "1.0"', toml_txt)
+        for sec in ("[metadata]", "[agent]", "[environment]", "[verifier]"):
+            self.assertIn(sec, toml_txt)
+        self.assertIn("cpus = 4", toml_txt)
+        self.assertIn('memory = "8G"', toml_txt)
+
+        # Strict post-training validation passes on real capsules
+        r_strict = run_harbor("validate", "--harbor-dir", str(hdir), "--strict-posttrain")
+        self.assertEqual(r_strict.returncode, 0, r_strict.stdout + r_strict.stderr)
+
+        # Export SFT excluding bug disproofs & masking host paths
+        sft_out = self.tmp / "sft.jsonl"
+        r_sft = run_harbor(
+            "export-sft", "--harbor-dir", str(hdir), "--out", str(sft_out),
+            "--exclude-task-kind", "formalization_bug_disproof",
+            "--mask-path-prefix", "/Users/dev/secret",
+        )
+        self.assertEqual(r_sft.returncode, 0, r_sft.stderr)
+        rows = [json.loads(l) for l in sft_out.read_text(encoding="utf-8").splitlines() if l.strip()]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["task_id"], "TASK-001")
+        self.assertNotIn("/Users/dev/secret", json.dumps(rows[0]))
+        self.assertTrue(any(m.get("reasoning_content") for m in rows[0]["messages"]))
+        self.assertTrue(any(m.get("role") == "tool" for m in rows[0]["messages"]))
+
 
 if __name__ == "__main__":
     unittest.main()

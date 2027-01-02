@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical helpers for b3ehive v3.5.0 optimization & unified RSI modes.
+"""Mechanical helpers for b3ehive v3.5.1 optimization & unified RSI modes.
 
 Zero-dependency stdlib CLI (with optional Ring-0 RaisinLang native acceleration) backing:
 - Mode 1.X (ngp-boost) & Mode 4 (rsi — unified Multi-Round Macro-NGP + PERFITRSI):
@@ -2117,7 +2117,7 @@ def _add_shared_ngp_init_args(parser: argparse.ArgumentParser, default_zoo: int,
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="optimization_modes.py", description="b3ehive v3.5.0 optimization & unified Macro-NGP / PERFITRSI engine")
+    p = argparse.ArgumentParser(prog="optimization_modes.py", description="b3ehive v3.5.1 optimization & unified Macro-NGP / PERFITRSI engine")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     # Mode 1.X: NGP-Boost (switchable Micro 3:1:1 <-> Macro 6:3:1 + optional PERFITRSI)

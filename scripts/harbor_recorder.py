@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Normative Harbor Format Recorder, DAG-Hole Reconstructor & Cold-Storage Archiver
-for b3ehive v3.5.0.
+for b3ehive v3.5.1.
 
 Zero-dependency Python stdlib CLI implementing the 5-rule Harbor protocol:
   0. Switchable (`B3_HARBOR=on|off`, default `on`). Before every independent task,
@@ -384,8 +384,61 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 
 # =============================================================================
-# Subcommand 2: record-session (verbatim raw sessions + ATIF v2)
+# Subcommand 2: record-session (verbatim raw sessions + lossless ATIF v2)
 # =============================================================================
+
+def _try_parse_json_value(val: Any) -> Any:
+    """Decode JSON-encoded scalar/container strings (e.g. Antigravity tool args)."""
+    if isinstance(val, str):
+        s = val.strip()
+        if (
+            (s.startswith('"') and s.endswith('"'))
+            or (s.startswith("{") and s.endswith("}"))
+            or (s.startswith("[") and s.endswith("]"))
+        ):
+            try:
+                return json.loads(s)
+            except Exception:
+                return val
+    return val
+
+
+def _normalize_tool_calls(raw_tcs: Any, step_num: int) -> List[Dict[str, Any]]:
+    if not isinstance(raw_tcs, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    for idx_tc, tc in enumerate(raw_tcs, 1):
+        if not isinstance(tc, dict):
+            continue
+        fn_block = tc.get("function") if isinstance(tc.get("function"), dict) else {}
+        cid = str(tc.get("tool_call_id") or tc.get("id") or tc.get("call_id") or f"call_{step_num}_{idx_tc}")
+        fname = str(tc.get("function_name") or tc.get("name") or fn_block.get("name") or "tool")
+        raw_args = tc.get("arguments") if "arguments" in tc else (tc.get("args") if "args" in tc else fn_block.get("arguments"))
+        if isinstance(raw_args, str):
+            parsed = _try_parse_json_value(raw_args)
+            args_dict = parsed if isinstance(parsed, dict) else ({"raw": raw_args} if raw_args else {})
+        elif isinstance(raw_args, dict):
+            args_dict = {str(k): _try_parse_json_value(v) for k, v in raw_args.items()}
+        else:
+            args_dict = {}
+        out.append({
+            "tool_call_id": cid,
+            "function_name": fname,
+            "arguments": args_dict,
+        })
+    return out
+
+
+def _normalize_atif_source(raw: str) -> str:
+    low = (raw or "").strip().lower()
+    if low in ("system", "sys"):
+        return "system"
+    if low in ("user", "human"):
+        return "user"
+    if low in ("system_reconstructor",):
+        return "system_reconstructor"
+    return "agent"
+
 
 def _build_atif_v2(
     session_id: str,
@@ -396,35 +449,170 @@ def _build_atif_v2(
     item_id: Optional[str],
     raw_events: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
+    """Losslessly normalize raw transcripts (Antigravity, ACP, Codex, OpenAI/generic)
+    into post-training-ready ATIF v2:
+      - Preserves original `created_at`/`timestamp`
+      - Normalizes `source` to {system, user, agent}
+      - Preserves `thinking`/`reasoning_content` -> `reasoning_content`
+      - Normalizes `tool_calls` -> [{tool_call_id, function_name, arguments: dict}]
+      - Pairs tool outputs (Antigravity `type: GENERIC`, OpenAI `role: tool`, Codex
+        `function_call_output`) into preceding agent step's `observation.results`
+      - Aggregates prompt / completion / cached tokens into step `metrics` & `final_metrics`
+    """
     steps: List[Dict[str, Any]] = []
     total_prompt_tokens = 0
     total_completion_tokens = 0
+    total_cached_tokens = 0
+    pending_call_ids: List[str] = []
+    last_agent_step_idx: Optional[int] = None
 
-    for idx, ev in enumerate(raw_events, 1):
-        role = str(ev.get("source") or ev.get("role") or "agent")
-        msg = str(ev.get("message") or ev.get("content") or ev.get("text") or "")
-        metrics = ev.get("metrics") if isinstance(ev.get("metrics"), dict) else {}
-        total_prompt_tokens += int(metrics.get("prompt_tokens", 0) or 0)
-        total_completion_tokens += int(metrics.get("completion_tokens", 0) or 0)
-        step: Dict[str, Any] = {
-            "step_id": idx,
-            "timestamp": ev.get("timestamp") or _utc_now(),
-            "source": role,
-            "message": msg,
-            "provenance": {
-                "raw_session_id": session_id,
-                "parent_session_id": parent_session_id,
-                "agent_role": agent_role,
-                "item_id": item_id,
-                "origin": "direct_execution",
-            },
+    def _attach_tool_result(content_text: str, explicit_call_id: Optional[str] = None) -> bool:
+        if last_agent_step_idx is None:
+            return False
+        call_id = explicit_call_id
+        if call_id and call_id in pending_call_ids:
+            pending_call_ids.remove(call_id)
+        elif not call_id and pending_call_ids:
+            call_id = pending_call_ids.pop(0)
+        if not call_id:
+            return False
+        obs = steps[last_agent_step_idx].setdefault("observation", {"results": []})
+        obs.setdefault("results", []).append({"source_call_id": call_id, "content": content_text})
+        return True
+
+    def _base_prov() -> Dict[str, Any]:
+        return {
+            "raw_session_id": session_id,
+            "parent_session_id": parent_session_id,
+            "agent_role": agent_role,
+            "item_id": item_id,
+            "origin": "direct_execution",
         }
-        if ev.get("tool_calls"):
-            step["tool_calls"] = ev["tool_calls"]
+
+    for ev in raw_events:
+        if not isinstance(ev, dict):
+            continue
+        ts = str(ev.get("created_at") or ev.get("timestamp") or _utc_now())
+        ev_type = str(ev.get("type") or "").strip()
+        ev_type_upper = ev_type.upper()
+
+        # 1. Codex rollout JSONL (`type == "response_item"`)
+        if ev_type == "response_item" and isinstance(ev.get("payload"), dict):
+            pl = ev["payload"]
+            ptype = str(pl.get("type") or "")
+            if ptype == "function_call":
+                tc_list = _normalize_tool_calls([pl], len(steps) + 1)
+                step: Dict[str, Any] = {
+                    "step_id": len(steps) + 1,
+                    "timestamp": ts,
+                    "source": "agent",
+                    "model_name": model or "unspecified",
+                    "message": "",
+                    "tool_calls": tc_list,
+                    "provenance": _base_prov(),
+                }
+                steps.append(step)
+                last_agent_step_idx = len(steps) - 1
+                pending_call_ids = [tc["tool_call_id"] for tc in tc_list]
+                continue
+            if ptype == "function_call_output":
+                out_txt = str(pl.get("output") or "")
+                cid = str(pl.get("call_id") or "") or None
+                if _attach_tool_result(out_txt, explicit_call_id=cid):
+                    continue
+            if ptype == "reasoning":
+                summary_parts = []
+                for item in pl.get("summary") or []:
+                    if isinstance(item, dict) and item.get("text"):
+                        summary_parts.append(str(item["text"]))
+                rtxt = "\n".join(summary_parts).strip()
+                if rtxt:
+                    steps.append({
+                        "step_id": len(steps) + 1,
+                        "timestamp": ts,
+                        "source": "agent",
+                        "model_name": model or "unspecified",
+                        "reasoning_content": rtxt,
+                        "message": "",
+                        "provenance": _base_prov(),
+                    })
+                continue
+            if ptype == "message":
+                src = _normalize_atif_source(str(pl.get("role") or "agent"))
+                parts = []
+                for item in pl.get("content") or []:
+                    if isinstance(item, dict) and item.get("text"):
+                        parts.append(str(item["text"]))
+                    elif isinstance(item, str):
+                        parts.append(item)
+                steps.append({
+                    "step_id": len(steps) + 1,
+                    "timestamp": ts,
+                    "source": src,
+                    "message": "\n".join(parts),
+                    "provenance": _base_prov(),
+                })
+                last_agent_step_idx = None
+                pending_call_ids = []
+                continue
+            continue
+
+        # 2. Antigravity tool observation step (`type == "GENERIC"`) or OpenAI `role == "tool"`
+        raw_role = str(ev.get("source") or ev.get("role") or "agent")
+        msg = str(ev.get("message") if ev.get("message") is not None else (ev.get("content") if ev.get("content") is not None else (ev.get("text") or "")))
+        if ev_type_upper == "GENERIC" and _attach_tool_result(msg):
+            continue
+        if raw_role.strip().lower() == "tool":
+            cid = str(ev.get("tool_call_id") or "") or None
+            if _attach_tool_result(msg, explicit_call_id=cid):
+                continue
+
+        src = _normalize_atif_source(raw_role)
+        metrics_in = ev.get("metrics") if isinstance(ev.get("metrics"), dict) else {}
+        p_tok = int(metrics_in.get("prompt_tokens") or ev.get("input_tokens") or ev.get("prompt_tokens") or 0)
+        c_tok = int(metrics_in.get("completion_tokens") or ev.get("output_tokens") or ev.get("completion_tokens") or 0)
+        cache_tok = int(metrics_in.get("cached_tokens") or ev.get("cache_read_tokens") or ev.get("cached_tokens") or 0)
+        total_prompt_tokens += p_tok
+        total_completion_tokens += c_tok
+        total_cached_tokens += cache_tok
+
+        step = {
+            "step_id": len(steps) + 1,
+            "timestamp": ts,
+            "source": src,
+            "message": msg,
+            "provenance": _base_prov(),
+        }
+        if src == "agent":
+            step_model = str(ev.get("model") or ev.get("model_name") or model or "unspecified")
+            if step_model:
+                step["model_name"] = step_model
+            reasoning = str(ev.get("reasoning_content") or ev.get("thinking") or "").strip()
+            if reasoning:
+                step["reasoning_content"] = reasoning
+
+        norm_tcs = _normalize_tool_calls(ev.get("tool_calls"), len(steps) + 1)
+        if norm_tcs:
+            step["tool_calls"] = norm_tcs
+            last_agent_step_idx = len(steps)
+            pending_call_ids = [tc["tool_call_id"] for tc in norm_tcs]
+        elif src != "agent":
+            last_agent_step_idx = None
+            pending_call_ids = []
+
         if ev.get("observation") is not None:
             step["observation"] = ev["observation"]
-        if metrics:
-            step["metrics"] = metrics
+
+        step_metrics: Dict[str, Any] = dict(metrics_in)
+        if p_tok:
+            step_metrics["prompt_tokens"] = p_tok
+        if c_tok:
+            step_metrics["completion_tokens"] = c_tok
+        if cache_tok:
+            step_metrics["cached_tokens"] = cache_tok
+        if step_metrics:
+            step["metrics"] = step_metrics
+
         steps.append(step)
 
     return {
@@ -433,6 +621,7 @@ def _build_atif_v2(
         "parent_session_id": parent_session_id,
         "agent": {
             "name": agent_role,
+            "version": "3.5.1",
             "model_name": model or "unspecified",
             "platform": platform_name or "b3ehive",
         },
@@ -442,6 +631,7 @@ def _build_atif_v2(
             "total_steps": len(steps),
             "total_prompt_tokens": total_prompt_tokens,
             "total_completion_tokens": total_completion_tokens,
+            "total_cached_tokens": total_cached_tokens,
         },
     }
 
@@ -591,6 +781,17 @@ def cmd_record_item(args: argparse.Namespace) -> int:
             shutil.copy2(tsrc, tdst)
             test_script_rel = f"items/{_safe_id(item_id)}/test_artifact/{tsrc.name}"
 
+    # Optional custom buildable Dockerfile copy
+    dockerfile_rel = ""
+    if getattr(args, "dockerfile_file", ""):
+        dsrc = pathlib.Path(args.dockerfile_file)
+        if dsrc.is_file():
+            ddir = idir / "env_artifact"
+            ddir.mkdir(parents=True, exist_ok=True)
+            ddst = ddir / "Dockerfile"
+            shutil.copy2(dsrc, ddst)
+            dockerfile_rel = f"items/{_safe_id(item_id)}/env_artifact/Dockerfile"
+
     instr_text = ""
     if args.instruction_file:
         instr_text = pathlib.Path(args.instruction_file).read_text(encoding="utf-8")
@@ -608,8 +809,14 @@ def cmd_record_item(args: argparse.Namespace) -> int:
         "item_id": item_id,
         "status": args.status,
         "language": args.language or "generic",
+        "task_kind": getattr(args, "task_kind", "") or "default",
         "docker_image": args.docker_image or "ubuntu:24.04",
+        "dockerfile_relpath": dockerfile_rel,
+        "cpus": int(getattr(args, "cpus", 2) or 2),
+        "memory": getattr(args, "memory", "4G") or "4G",
+        "storage_size": getattr(args, "storage_size", "10G") or "10G",
         "timeout_sec": int(args.timeout_sec),
+        "verifier_timeout_sec": int(getattr(args, "verifier_timeout_sec", 300) or 300),
         "agent_sessions": [_safe_id(s) for s in (args.agent_session or [])],
         "subagent_sessions": [_safe_id(s) for s in (args.subagent_session or [])],
         "instruction": instr_text,
@@ -1008,16 +1215,24 @@ def cmd_materialize(args: argparse.Namespace) -> int:
 
         # 2. environment/Dockerfile + env_manifest.json (ZERO tests/, ZERO solution/)
         docker_image = ex.get("docker_image") or "ubuntu:24.04"
-        df_lines = [
-            f"FROM {docker_image}",
-            "WORKDIR /app",
-            "COPY workspace/ /app/workspace/",
-        ]
-        if grafted_context_files:
-            df_lines.append("COPY environment/context/ /app/context/")
-        (cdir / "environment" / "Dockerfile").write_text("\n".join(df_lines) + "\n", encoding="utf-8")
+        df_rel = ex.get("dockerfile_relpath", "")
+        if df_rel and (harbor_dir / df_rel).is_file():
+            df_body = (harbor_dir / df_rel).read_text(encoding="utf-8").rstrip()
+            if grafted_context_files and "environment/context/" not in df_body:
+                df_body += "\nCOPY environment/context/ /app/context/"
+            (cdir / "environment" / "Dockerfile").write_text(df_body + "\n", encoding="utf-8")
+        else:
+            df_lines = [
+                f"FROM {docker_image}",
+                "WORKDIR /app",
+                "COPY workspace/ /app/workspace/",
+            ]
+            if grafted_context_files:
+                df_lines.append("COPY environment/context/ /app/context/")
+            (cdir / "environment" / "Dockerfile").write_text("\n".join(df_lines) + "\n", encoding="utf-8")
         _write_json(cdir / "environment" / "env_manifest.json", {
             "docker_image": docker_image,
+            "custom_dockerfile": bool(df_rel),
             "workspace_copied": True,
             "grafted_context_files": grafted_context_files,
             "isolates_solution_and_tests": True,
@@ -1097,23 +1312,48 @@ def cmd_materialize(args: argparse.Namespace) -> int:
         )
         test_sh.chmod(0o755)
 
-        # 6. task.toml (Harbor 1.0 compliant metadata)
+        # 6. task.toml (Official Harbor 1.0 sectioned schema: [metadata], [agent], [environment], [verifier])
+        agent_timeout = float(ex.get("timeout_sec", 300))
+        ver_timeout = float(ex.get("verifier_timeout_sec", 300))
+        cpus = int(ex.get("cpus", 2) or 2)
+        mem = str(ex.get("memory", "4G") or "4G")
+        stg = str(ex.get("storage_size", "10G") or "10G")
+        task_kind = str(ex.get("task_kind", "default") or "default")
         toml_lines = [
+            'version = "1.0"',
+            "",
+            "[metadata]",
             f"task_id = {_toml_str(safe_iid)}",
-            'version = "1.0.0"',
-            f"language = {_toml_str(ex.get('language') or 'generic')}",
-            f"timeout_sec = {int(ex.get('timeout_sec', 300))}",
-            'network = "none"',
             f"blueprint_item_id = {_toml_str(iid)}",
+            f"language = {_toml_str(ex.get('language') or 'generic')}",
+            f"domain = {_toml_str(manifest.get('domain', 'general'))}",
+            f"task_kind = {_toml_str(task_kind)}",
             f"dag_dependencies = {_toml_list(item_deps)}",
             f"hole_reconstructed = {'true' if reconstructions else 'false'}",
             f"provenance_sessions = {_toml_list(direct_sids)}",
+            "",
+            "[agent]",
+            f"timeout_sec = {agent_timeout}",
+            "",
+            "[environment]",
+            "build_timeout_sec = 900.0",
+            f"cpus = {cpus}",
+            f"memory = {_toml_str(mem)}",
+            f"storage = {_toml_str(stg)}",
+            'network = "none"',
+            "",
+            "[verifier]",
+            f"timeout_sec = {ver_timeout}",
         ]
         (cdir / "task.toml").write_text("\n".join(toml_lines) + "\n", encoding="utf-8")
 
         # 7. trajectories/trajectory.json (reconstructed causal ATIF v2) + hole_reconstruction.json
         stitched_steps: List[Dict[str, Any]] = []
         step_counter = 1
+        traj_prompt_tokens = 0
+        traj_completion_tokens = 0
+        traj_cached_tokens = 0
+        traj_model_name = "unspecified"
         for gs in grafted_steps:
             st = dict(gs)
             st["step_id"] = step_counter
@@ -1123,6 +1363,12 @@ def cmd_materialize(args: argparse.Namespace) -> int:
             atif_path = harbor_dir / "rawsessions" / sid / "atif_v2.json"
             if atif_path.is_file():
                 s_atif = _read_json(atif_path)
+                s_fm = s_atif.get("final_metrics") or {}
+                traj_prompt_tokens += int(s_fm.get("total_prompt_tokens", 0) or 0)
+                traj_completion_tokens += int(s_fm.get("total_completion_tokens", 0) or 0)
+                traj_cached_tokens += int(s_fm.get("total_cached_tokens", 0) or 0)
+                if traj_model_name == "unspecified" and isinstance(s_atif.get("agent"), dict):
+                    traj_model_name = str(s_atif["agent"].get("model_name") or "unspecified")
                 for raw_st in s_atif.get("steps", []):
                     st = dict(raw_st)
                     st["step_id"] = step_counter
@@ -1131,14 +1377,23 @@ def cmd_materialize(args: argparse.Namespace) -> int:
 
         trajectory = {
             "schema_version": ATIF_VERSION,
+            "session_id": f"capsule_{safe_iid}",
             "task_id": safe_iid,
             "blueprint_item_id": iid,
+            "agent": {
+                "name": f"b3ehive_{safe_iid}",
+                "version": "3.5.1",
+                "model_name": traj_model_name,
+            },
             "hole_reconstructed": bool(reconstructions),
             "raw_session_ids": direct_sids,
             "steps": stitched_steps,
             "final_metrics": {
                 "total_steps": len(stitched_steps),
                 "grafted_steps": len(grafted_steps),
+                "total_prompt_tokens": traj_prompt_tokens,
+                "total_completion_tokens": traj_completion_tokens,
+                "total_cached_tokens": traj_cached_tokens,
                 "reward": float(ex.get("reward", 1.0 if node.get("status") == "accepted" else 0.0)),
             },
         }
@@ -1230,7 +1485,70 @@ def cmd_materialize(args: argparse.Namespace) -> int:
 # Subcommand 5: validate (Harbor 1.0 layout, anti-spoiler, immutability & SHA256)
 # =============================================================================
 
-def validate_harbor_dir(harbor_dir: pathlib.Path, allow_holes: bool = False) -> Tuple[bool, List[str]]:
+def _validate_task_toml(path: pathlib.Path, cid: str) -> List[str]:
+    errs: List[str] = []
+    text = path.read_text(encoding="utf-8")
+    try:
+        import tomllib  # Python 3.11+
+        parsed = tomllib.loads(text)
+    except ImportError:
+        parsed = None
+    except Exception as exc:
+        return [f"capsule {cid}: invalid task.toml TOML syntax: {exc}"]
+
+    if parsed is not None:
+        if str(parsed.get("version", "")) != "1.0":
+            errs.append(f"capsule {cid}: task.toml must declare top-level version = \"1.0\" (Harbor 1.0)")
+        for sec in ("metadata", "agent", "environment", "verifier"):
+            if not isinstance(parsed.get(sec), dict):
+                errs.append(f"capsule {cid}: task.toml missing required Harbor 1.0 section [{sec}]")
+    else:
+        if not re.search(r'(?m)^version\s*=\s*"1\.0"\s*$', text):
+            errs.append(f"capsule {cid}: task.toml must declare top-level version = \"1.0\" (Harbor 1.0)")
+        for sec in ("metadata", "agent", "environment", "verifier"):
+            if not re.search(rf"(?m)^\[{sec}\]\s*$", text):
+                errs.append(f"capsule {cid}: task.toml missing required Harbor 1.0 section [{sec}]")
+    return errs
+
+
+def _validate_atif_trajectory(tdata: Dict[str, Any], cid: str) -> List[str]:
+    errs: List[str] = []
+    if tdata.get("schema_version") != ATIF_VERSION:
+        errs.append(f"capsule {cid}: trajectory schema_version != {ATIF_VERSION}")
+    if not isinstance(tdata.get("agent"), dict) or not tdata["agent"].get("name"):
+        errs.append(f"capsule {cid}: trajectory missing valid agent metadata block")
+    valid_sources = {"system", "user", "agent", "system_reconstructor"}
+    steps = tdata.get("steps")
+    if not isinstance(steps, list):
+        errs.append(f"capsule {cid}: trajectory steps must be a list")
+        return errs
+    for idx, st in enumerate(steps, 1):
+        if not isinstance(st, dict):
+            errs.append(f"capsule {cid}: step #{idx} is not an object")
+            break
+        if st.get("step_id") != idx:
+            errs.append(f"capsule {cid}: step #{idx} has non-sequential step_id={st.get('step_id')}")
+            break
+        if st.get("source") not in valid_sources:
+            errs.append(f"capsule {cid}: step #{idx} has non-ATIF source={st.get('source')!r}")
+            break
+        if "tool_calls" in st:
+            tcs = st["tool_calls"]
+            if not isinstance(tcs, list):
+                errs.append(f"capsule {cid}: step #{idx} tool_calls must be a list")
+                break
+            for tc in tcs:
+                if not isinstance(tc, dict) or not tc.get("tool_call_id") or not tc.get("function_name") or not isinstance(tc.get("arguments"), dict):
+                    errs.append(f"capsule {cid}: step #{idx} has malformed ATIF tool_call (requires tool_call_id, function_name, dict arguments)")
+                    break
+    return errs
+
+
+def validate_harbor_dir(
+    harbor_dir: pathlib.Path,
+    allow_holes: bool = False,
+    strict_posttrain: bool = False,
+) -> Tuple[bool, List[str]]:
     errors: List[str] = []
     manifest_path = harbor_dir / "harbor_manifest.json"
     if not manifest_path.is_file():
@@ -1259,7 +1577,7 @@ def validate_harbor_dir(harbor_dir: pathlib.Path, allow_holes: bool = False) -> 
             elif _sha256_file(rpath) != row["raw_transcript_sha256"]:
                 errors.append(f"raw transcript sha256 mismatch: {row['raw_transcript_relpath']}")
 
-    # 3. Capsules layout + anti-spoiler checks
+    # 3. Capsules layout + Harbor 1.0 task.toml + anti-spoiler + ATIF checks
     caps_root = harbor_dir / "capsules"
     if not caps_root.is_dir():
         errors.append("missing capsules/ directory; run materialize first")
@@ -1285,6 +1603,10 @@ def validate_harbor_dir(harbor_dir: pathlib.Path, allow_holes: bool = False) -> 
                 ep = cdir / exe
                 if ep.is_file() and not os.access(ep, os.X_OK):
                     errors.append(f"capsule {cid}: {exe} is not executable")
+            # Official Harbor 1.0 sectioned task.toml validation
+            toml_p = cdir / "task.toml"
+            if toml_p.is_file():
+                errors.extend(_validate_task_toml(toml_p, cid))
             # Anti-spoiler: Dockerfile must never copy tests/ or solution/
             df = cdir / "environment" / "Dockerfile"
             if df.is_file():
@@ -1297,12 +1619,25 @@ def validate_harbor_dir(harbor_dir: pathlib.Path, allow_holes: bool = False) -> 
                 itext = inst.read_text(encoding="utf-8")
                 if "solution/solve.sh" in itext or "gold_target" in itext:
                     errors.append(f"capsule {cid}: spoiler leak in instruction.md")
-            # ATIF v2 check
+            # ATIF v2 structural & normalization check
             traj = cdir / "trajectories" / "trajectory.json"
             if traj.is_file():
                 tdata = _read_json(traj)
-                if tdata.get("schema_version") != ATIF_VERSION:
-                    errors.append(f"capsule {cid}: trajectory schema_version != {ATIF_VERSION}")
+                errors.extend(_validate_atif_trajectory(tdata, cid))
+            # Optional strict post-training readiness gate (rejects stub workspaces/solvers/verifiers)
+            if strict_posttrain:
+                res_p = cdir / "result.json"
+                res_status = _read_json(res_p).get("status", "") if res_p.is_file() else ""
+                if res_status == "accepted":
+                    ws_files = [p.name for p in (cdir / "workspace").iterdir()] if (cdir / "workspace").is_dir() else []
+                    if not ws_files or ws_files == ["README.txt"]:
+                        errors.append(f"capsule {cid}: strict-posttrain failed — workspace/ only contains placeholder README.txt")
+                    solve_txt = (cdir / "solution" / "solve.sh").read_text(encoding="utf-8") if (cdir / "solution" / "solve.sh").is_file() else ""
+                    if "Reference solution scaffold for" in solve_txt:
+                        errors.append(f"capsule {cid}: strict-posttrain failed — solution/solve.sh is a placeholder scaffold")
+                    test_txt = (cdir / "tests" / "test.sh").read_text(encoding="utf-8") if (cdir / "tests" / "test.sh").is_file() else ""
+                    if "if test -d /app/workspace;" in test_txt or "if true;" in test_txt:
+                        errors.append(f"capsule {cid}: strict-posttrain failed — tests/test.sh is a trivial stub verifier")
 
     # 4. Hole completion check
     if not allow_holes:
@@ -1336,10 +1671,105 @@ def validate_harbor_dir(harbor_dir: pathlib.Path, allow_holes: bool = False) -> 
 
 def cmd_validate(args: argparse.Namespace) -> int:
     harbor_dir = pathlib.Path(args.harbor_dir)
-    ok, errors = validate_harbor_dir(harbor_dir, allow_holes=args.allow_holes)
+    ok, errors = validate_harbor_dir(
+        harbor_dir,
+        allow_holes=args.allow_holes,
+        strict_posttrain=getattr(args, "strict_posttrain", False),
+    )
     out = {"valid": ok, "harbor_dir": str(harbor_dir), "error_count": len(errors), "errors": errors}
     print(json.dumps(out, indent=2, ensure_ascii=False))
     return 0 if ok else 1
+
+
+def _mask_text(text: str, prefixes: Sequence[str], replacement: str) -> str:
+    out = text
+    for pref in prefixes:
+        if pref:
+            out = out.replace(pref, replacement)
+    return out
+
+
+def cmd_export_sft(args: argparse.Namespace) -> int:
+    """Export post-training-ready OpenAI Chat/Tool-Call SFT JSONL from ATIF v2 capsules/rawsessions."""
+    harbor_dir = pathlib.Path(args.harbor_dir)
+    out_path = pathlib.Path(args.out)
+    prefixes = list(args.mask_path_prefix or [])
+    repl = args.mask_replacement or "/app/workspace"
+    excluded_kinds = set(args.exclude_task_kind or [])
+    min_reward = float(args.min_reward)
+
+    rows: List[Dict[str, Any]] = []
+    caps_root = harbor_dir / "capsules"
+    if not caps_root.is_dir():
+        print("ERROR: missing capsules/ directory; run materialize first", file=sys.stderr)
+        return 2
+
+    for cdir in sorted(p for p in caps_root.iterdir() if p.is_dir()):
+        res_p = cdir / "result.json"
+        traj_p = cdir / "trajectories" / "trajectory.json"
+        if not res_p.is_file() or not traj_p.is_file():
+            continue
+        res = _read_json(res_p)
+        reward = float(res.get("reward", 0.0))
+        if reward < min_reward:
+            continue
+        # Read task_kind from items/<id>/execution.json if present
+        exec_p = harbor_dir / "items" / cdir.name / "execution.json"
+        task_kind = _read_json(exec_p).get("task_kind", "default") if exec_p.is_file() else "default"
+        if task_kind in excluded_kinds:
+            continue
+
+        traj = _read_json(traj_p)
+        messages: List[Dict[str, Any]] = []
+        for st in traj.get("steps", []):
+            src = st.get("source")
+            msg_txt = _mask_text(str(st.get("message") or ""), prefixes, repl)
+            if src in ("system", "system_reconstructor"):
+                messages.append({"role": "system", "content": msg_txt})
+            elif src == "user":
+                messages.append({"role": "user", "content": msg_txt})
+            elif src == "agent":
+                entry: Dict[str, Any] = {"role": "assistant", "content": msg_txt}
+                if st.get("reasoning_content"):
+                    entry["reasoning_content"] = _mask_text(str(st["reasoning_content"]), prefixes, repl)
+                if st.get("tool_calls"):
+                    entry["tool_calls"] = [
+                        {
+                            "id": tc["tool_call_id"],
+                            "type": "function",
+                            "function": {
+                                "name": tc["function_name"],
+                                "arguments": _mask_text(json.dumps(tc.get("arguments", {}), ensure_ascii=False), prefixes, repl),
+                            },
+                        }
+                        for tc in st["tool_calls"]
+                    ]
+                messages.append(entry)
+                obs = st.get("observation") or {}
+                for r in obs.get("results", []):
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": str(r.get("source_call_id", "")),
+                        "content": _mask_text(str(r.get("content", "")), prefixes, repl),
+                    })
+        if len(messages) >= 2:
+            rows.append({
+                "task_id": cdir.name,
+                "blueprint_item_id": res.get("blueprint_item_id", cdir.name),
+                "task_kind": task_kind,
+                "reward": reward,
+                "raw_session_ids": res.get("raw_session_ids", []),
+                "final_metrics": traj.get("final_metrics", {}),
+                "messages": messages,
+            })
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + ("\n" if rows else ""),
+        encoding="utf-8",
+    )
+    print(json.dumps({"exported_rows": len(rows), "out": str(out_path)}, indent=2, ensure_ascii=False))
+    return 0
 
 
 # =============================================================================
@@ -1477,7 +1907,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="harbor_recorder.py", description="b3ehive v3.5.0 normative Harbor recorder & DAG-hole reconstructor")
+    p = argparse.ArgumentParser(prog="harbor_recorder.py", description="b3ehive v3.5.1 normative Harbor 1.0 + ATIF v2 recorder, DAG-hole reconstructor & SFT exporter")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     p_pr = sub.add_parser("prompt-storage", help="Emit or interactively ask user for Harbor cold-storage target (local|cf|ssh|off)")
@@ -1518,8 +1948,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ri.add_argument("--item-id", required=True)
     p_ri.add_argument("--status", default="accepted")
     p_ri.add_argument("--language", default="generic")
+    p_ri.add_argument("--task-kind", default="default", help="Task category tag (e.g. theorem_proof, formalization_bug_disproof)")
     p_ri.add_argument("--docker-image", default="ubuntu:24.04")
+    p_ri.add_argument("--dockerfile-file", default="", help="Optional custom buildable Dockerfile for environment/Dockerfile")
+    p_ri.add_argument("--cpus", type=int, default=2)
+    p_ri.add_argument("--memory", default="4G")
+    p_ri.add_argument("--storage-size", default="10G")
     p_ri.add_argument("--timeout-sec", type=int, default=300)
+    p_ri.add_argument("--verifier-timeout-sec", type=int, default=300)
     p_ri.add_argument("--agent-session", action="append", default=[])
     p_ri.add_argument("--subagent-session", action="append", default=[])
     p_ri.add_argument("--instruction", default="")
@@ -1547,7 +1983,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_va = sub.add_parser("validate", help="Validate Harbor 1.0 layout, anti-spoiler isolation, immutability, DAG closure, and SHA256SUMS")
     p_va.add_argument("--harbor-dir", required=True)
     p_va.add_argument("--allow-holes", action="store_true")
+    p_va.add_argument("--strict-posttrain", action="store_true", help="Reject placeholder workspaces, stub solve.sh, or stub test.sh in accepted capsules")
     p_va.set_defaults(func=cmd_validate)
+
+    p_ex = sub.add_parser("export-sft", help="Export OpenAI Chat/Tool-Call SFT JSONL from materialized ATIF v2 capsules")
+    p_ex.add_argument("--harbor-dir", required=True)
+    p_ex.add_argument("--out", required=True)
+    p_ex.add_argument("--min-reward", type=float, default=1.0)
+    p_ex.add_argument("--exclude-task-kind", action="append", default=[])
+    p_ex.add_argument("--mask-path-prefix", action="append", default=[])
+    p_ex.add_argument("--mask-replacement", default="/app/workspace")
+    p_ex.set_defaults(func=cmd_export_sft)
 
     p_ar = sub.add_parser("archive", help="Export sealed Harbor archive to frozen cold-storage target (local|cf|ssh)")
     p_ar.add_argument("--harbor-dir", required=True)

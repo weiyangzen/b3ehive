@@ -18,10 +18,11 @@ b3ehive ${VERSION}
       Run mechanical helpers for v${VERSION} optimization & unified RSI modes
       (Macro-NGP 6:3:1 + PERFITRSI gates/early-stop + RaisinLang kernel,
       linear/well-v1 rubrics, and post-hoc blind-review seal/unseal).
-  b3ehive harbor <prompt-storage|init|record-session|record-item|audit-holes|materialize|validate|archive|status> [options]
-      Normative optional Harbor recorder (B3_HARBOR=on|off, default on):
-      per-task cold-storage prompt (local|cf|ssh|off), standalone dir,
-      immutable blueprint & rawsessions, DAG-hole completion, and archiving.
+  b3ehive harbor <prompt-storage|init|record-session|record-item|audit-holes|materialize|validate|export-sft|archive|status> [options]
+      Normative optional Harbor 1.0 + ATIF v2 recorder (B3_HARBOR=on|off, default on):
+      per-task cold-storage prompt (local|cf|ssh|off), standalone dir, immutable
+      blueprint & lossless rawsessions, DAG-hole completion, --strict-posttrain,
+      SFT export, and archiving.
   b3ehive validate <stack|boundaries|export-ir> MANIFEST [options]
       Validate a multi-layer blueprint stack, check boundaries/Rule-of-Two,
       or export canonical JSON IR.

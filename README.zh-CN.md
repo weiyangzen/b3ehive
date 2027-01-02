@@ -7,13 +7,13 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [开始使用](docs/getting-started.zh-CN.md) · [Harbor 指南](docs/harbor.zh-CN.md) · [统一 RSI 与宏观 NGP](docs/rsi-and-macro-ngp.zh-CN.md) · [更新日志](CHANGELOG.md)
 
-[![Version: v3.5.0](https://img.shields.io/badge/Version-v3.5.0-brightgreen)](CHANGELOG.md)
+[![Version: v3.5.1](https://img.shields.io/badge/Version-v3.5.1-brightgreen)](CHANGELOG.md)
 [![Skills: 5 核心 + 2 b3e-math](https://img.shields.io/badge/Skills-5%20%E6%A0%B8%E5%BF%83%20%2B%202%20b3e--math-0ea5e9)](#4-skill-目录)
 [![Kernels: Lean 4.34 + RaisinLang](https://img.shields.io/badge/Kernels-Lean%204.34%20%2B%20RaisinLang-8b5cf6)](#7-形式化校验与实证榜单)
 [![Harbor: Harbor 1.0 + ATIF v2](https://img.shields.io/badge/Harbor-Harbor%201.0%20%2B%20ATIF%20v2-f59e0b)](#6-规范-harbor-记录与-dag-空洞重构)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0%20(MIT%20No%20Claude)-crimson.svg)](LICENSE)
 
-[v3.5.0 新特性](#1-v350-核心升级) · [快速上手](#2-快速上手) · [核心架构](#3-核心架构) · [Skill 目录](#4-skill-目录) · [统一 RSI 与宏观 NGP](#5-统一优化与-rsi-引擎) · [Harbor 归档](#6-规范-harbor-记录与-dag-空洞重构) · [校验与榜单](#7-形式化校验与实证榜单) · [CLI 与门禁](#8-cli-命令与质量门禁) · [文档与仓库结构](#9-文档导航仓库结构与版本历史)
+[v3.5.1 新特性](#1-v35-核心升级v351) · [快速上手](#2-快速上手) · [核心架构](#3-核心架构) · [Skill 目录](#4-skill-目录) · [统一 RSI 与宏观 NGP](#5-统一优化与-rsi-引擎) · [Harbor 归档](#6-规范-harbor-记录与-dag-空洞重构) · [校验与榜单](#7-形式化校验与实证榜单) · [CLI 与门禁](#8-cli-命令与质量门禁) · [文档与仓库结构](#9-文档导航仓库结构与版本历史)
 
 </div>
 
@@ -23,11 +23,11 @@
 
 ---
 
-## 1. `v3.5.0` 核心升级
+## 1. `v3.5` 核心升级（`v3.5.1`）
 
 | 升级支柱 | 核心能力 | 开关与入口 |
 |---|---|---|
-| **规范 Harbor 记录与 DAG 空洞重构** | 可选、默认开启的 `Harbor 1.0` + `ATIF v2` 独立目录归档：每个独立任务开工必问冷存去向（`local` 本机 / `cf` Cloudflare R2 / `ssh` 远端 / `off` 关闭）；冻结不可变原始蓝图与全量 `rawsessions/`；逐项绑定 agent/subagent 执行；自动审计并重构 `b3e-math` 等跨分支灵感形成的 DAG 任务空洞。 | `B3_HARBOR=on\|off`（默认 `on`）· `core/harbor.md` · `bin/b3ehive harbor` · [docs/harbor.zh-CN.md](docs/harbor.zh-CN.md) |
+| **后训练就绪 Harbor 1.0 与 DAG 空洞重构（`v3.5.1`）** | 可选、默认开启的 `Harbor 1.0` + 无损 `ATIF v2` 独立目录归档：每任务必问冷存（`local` / `cf` / `ssh` / `off`）；标准分段 `task.toml`（`[metadata]`、`[agent]`、`[environment]`、`[verifier]`）；无损兼容 Antigravity / Codex / OpenAI 原始会话（`reasoning_content`、结构化 `tool_calls`、配对 `observation.results`、token 统计）；逐题粒度 DAG 空洞重构、`--strict-posttrain` 严检与 `export-sft` 一键导出 OpenAI SFT JSONL。 | `B3_HARBOR=on\|off`（默认 `on`）· `core/harbor.md` · `bin/b3ehive harbor` · [docs/harbor.zh-CN.md](docs/harbor.zh-CN.md) |
 | **统一多轮 RSI = 宏观 NGP（`6好3坏1奇怪`）+ PERFITRSI + RaisinLang** | 将 `ngp-boost` 与 `rsi` 优雅合并为同一可开关多轮引擎：**宏观 NGP `6好3坏1奇怪`** + MAD/Huber 截断鲁棒优势（`[-3.5, +3.5]`）+ 3 正交排斥锚；融合 **PERFITRSI v0.13.0** 精确统计闸门（Clopper-Pearson Bonferroni 置信区间、Hoeffding 上界、$\alpha/(i(i+1))$ 显著性分配、零决策损失 `(required, control)` 精确早停、单次解盲留出集锁）；底层由 Ring-0 **RaisinLang（`.rsn`）** 原生内核驱动（`12` 条 `RaisinTT` 定理、与 Python 误差 `1.39e-17`）。 | `B3_MACRO_NGP` · `B3_RSI_GATE` · `B3_EXACT_EARLY_STOP` · `B3_RAISIN_ENGINE=auto\|raisin\|python\|off` · `bin/b3ehive optimize rsi-*` · [docs/rsi-and-macro-ngp.zh-CN.md](docs/rsi-and-macro-ngp.zh-CN.md) |
 | **文档重构与全链路门禁强化** | 重新整理双语 `README` 与文档索引；将 `bin/b3ehive verify-raisin` 纳入 `scripts/check_all.sh`；新增第 7 律评测闸门 `evals/rsi_gate_check.py`、可选持久化 PERFITRSI `looper` 底座、`77` 项单测与 `35` 个策略评测场景。 | `bin/b3ehive verify-raisin` · `scripts/check_all.sh` |
 
@@ -183,7 +183,7 @@ bin/b3ehive optimize rsi-study-lock --registry study.json --action register --st
 
 ## 6. 规范 Harbor 记录与 DAG 空洞重构
 
-`b3ehive v3.5.0` 内置可开关、默认开启的 **规范 Harbor（`Harbor 1.0` + `ATIF v2`）** 引擎（`bin/b3ehive harbor`，[完整指南](docs/harbor.zh-CN.md)）：
+`b3ehive v3.5.1` 内置可开关、默认开启的 **规范 Harbor（`Harbor 1.0` + 无损 `ATIF v2`）** 引擎（`bin/b3ehive harbor`，[完整指南](docs/harbor.zh-CN.md)）：
 
 | 规则 | 契约 |
 |---|---|
@@ -196,10 +196,11 @@ bin/b3ehive optimize rsi-study-lock --registry study.json --action register --st
 ```bash
 bin/b3ehive harbor init --task-id run_01 --harbor-dir ./harbor/run_01 --storage local --blueprint BLUEPRINT.md
 bin/b3ehive harbor record-session --harbor-dir ./harbor/run_01 --session-id s1 --item-id ITEM-1 --transcript raw.jsonl
-bin/b3ehive harbor record-item --harbor-dir ./harbor/run_01 --item-id ITEM-1 --agent-session s1 --oracle-cmd "make test"
+bin/b3ehive harbor record-item --harbor-dir ./harbor/run_01 --item-id ITEM-1 --agent-session s1 --workspace-dir ./ws --dockerfile-file ./Dockerfile --solution-file ./sol.patch --test-script ./verify.py
 bin/b3ehive harbor audit-holes --harbor-dir ./harbor/run_01
 bin/b3ehive harbor materialize --harbor-dir ./harbor/run_01
-bin/b3ehive harbor validate --harbor-dir ./harbor/run_01
+bin/b3ehive harbor validate --harbor-dir ./harbor/run_01 --strict-posttrain
+bin/b3ehive harbor export-sft --harbor-dir ./harbor/run_01 --out ./harbor/run_01.sft.jsonl --mask-path-prefix /Users/me
 bin/b3ehive harbor archive --harbor-dir ./harbor/run_01 --storage cf --dest r2://my-bucket/harbor --dry-run
 ```
 
@@ -234,10 +235,10 @@ bin/b3ehive harbor archive --harbor-dir ./harbor/run_01 --storage cf --dest r2:/
 
 | 命令 | 用途 |
 |---|---|
-| `bin/b3ehive --version` | 输出当前版本（`3.5.0`）。 |
+| `bin/b3ehive --version` | 输出当前版本（`3.5.1`）。 |
 | `bin/b3ehive compete --question-type TYPE [--mock] "task"` | 运行有边界方案竞争（`B3EHIVE_AGENT_RUNNER` 或 `--mock`）。 |
 | `bin/b3ehive optimize <ngp-*\|rsi-*\|rubric-*\|blind-*>` | 执行宏观 NGP `6:3:1`、PERFITRSI 统计闸门/精确早停/留出集锁、rubric（`linear`/`well-v1`）或盲审封包。 |
-| `bin/b3ehive harbor <prompt-storage\|init\|record-session\|record-item\|audit-holes\|materialize\|validate\|archive\|status>` | 规范 Harbor 记录、DAG 空洞审计、防剧透胶囊重构、完整性校验与 `local`/`cf`/`ssh` 冷存归档。 |
+| `bin/b3ehive harbor <prompt-storage\|init\|record-session\|record-item\|audit-holes\|materialize\|validate\|export-sft\|archive\|status>` | 规范 Harbor 记录、DAG 空洞审计、后训练就绪胶囊重构、严检（`--strict-posttrain`）、SFT 导出与 `local`/`cf`/`ssh` 冷存归档。 |
 | `bin/b3ehive validate <stack\|boundaries\|export-ir> MANIFEST` | 校验多层蓝图栈、边界、实证 LOC 与导出标准 JSON IR。 |
 | `bin/b3ehive gantt MANIFEST [--check]` | 生成或检查只读同名 `*_Gantt.md` 投影。 |
 | `bin/b3ehive verify-lean <stack\|oracle\|self-check>` | 调用 `formal/b3elean/` 与 `leanchecker` 认证蓝图栈或 Lean oracle。 |
@@ -274,6 +275,15 @@ docs/                 中英配对文档与架构调研报告
 ```
 
 ### 版本历史
+
+<details>
+<summary><b>v3.5.1 —— 后训练就绪 Harbor 1.0（分段 `task.toml`、无损 Antigravity/Codex/OpenAI ATIF v2、`--strict-posttrain` 与 `export-sft`）</b></summary>
+
+- 升级 `scripts/harbor_recorder.py` 与 `core/harbor.md`：胶囊强制输出标准分段 Harbor 1.0 `task.toml`（`version = "1.0"`、`[metadata]`、`[agent]`、`[environment]`、`[verifier]`），`record-item` 支持逐题粒度的 `--task-kind`、`--dockerfile-file`、`--cpus`、`--memory`、`--storage-size` 与 `--verifier-timeout-sec`。
+- 升级 `record-session`：在保持 `raw_transcript.jsonl` 逐字节不可变前提下，无损规范化 Antigravity、Codex rollout JSONL 与 OpenAI JSONL 为标准 ATIF v2（`reasoning_content`、结构化 `tool_calls`、配对 `observation.results` 与 `prompt`/`completion`/`cached` token 汇总）。
+- 新增 `harbor validate --strict-posttrain`（拦截占位工作区与桩脚本）和 `harbor export-sft`（支持 `--exclude-task-kind` 与 `--mask-path-prefix` 路径脱敏的 OpenAI Chat/Tool-Call SFT JSONL 导出）。
+
+</details>
 
 <details>
 <summary><b>v3.5.0 —— 规范 Harbor 归档（DAG 空洞重构）、统一宏观 NGP（6:3:1）+ PERFITRSI + RaisinLang RSI、文档全面重构</b></summary>

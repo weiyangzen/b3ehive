@@ -7,13 +7,13 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Getting Started](docs/getting-started.md) · [Harbor Guide](docs/harbor.md) · [Unified RSI & Macro-NGP](docs/rsi-and-macro-ngp.md) · [Changelog](CHANGELOG.md)
 
-[![Version: v3.5.0](https://img.shields.io/badge/Version-v3.5.0-brightgreen)](CHANGELOG.md)
+[![Version: v3.5.1](https://img.shields.io/badge/Version-v3.5.1-brightgreen)](CHANGELOG.md)
 [![Skills: 5 Core + 2 b3e-math](https://img.shields.io/badge/Skills-5%20Core%20%2B%202%20b3e--math-0ea5e9)](#4-skills-catalog)
 [![Kernels: Lean 4.34 + RaisinLang](https://img.shields.io/badge/Kernels-Lean%204.34%20%2B%20RaisinLang-8b5cf6)](#7-formal-verification--verified-benchmarks)
 [![Harbor: Harbor 1.0 + ATIF v2](https://img.shields.io/badge/Harbor-Harbor%201.0%20%2B%20ATIF%20v2-f59e0b)](#6-normative-harbor-recording--dag-hole-reconstruction)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0%20(MIT%20No%20Claude)-crimson.svg)](LICENSE)
 
-[What's New](#1-whats-new-in-v350) · [Quick Start](#2-quick-start) · [Architecture](#3-core-architecture) · [Skills](#4-skills-catalog) · [Unified RSI & Macro-NGP](#5-unified-optimization--rsi-engine) · [Harbor](#6-normative-harbor-recording--dag-hole-reconstruction) · [Verification & Benchmarks](#7-formal-verification--verified-benchmarks) · [CLI & Gates](#8-cli-reference--quality-gates) · [Docs & Layout](#9-documentation-layout--history)
+[What's New](#1-whats-new-in-v35) · [Quick Start](#2-quick-start) · [Architecture](#3-core-architecture) · [Skills](#4-skills-catalog) · [Unified RSI & Macro-NGP](#5-unified-optimization--rsi-engine) · [Harbor](#6-normative-harbor-recording--dag-hole-reconstruction) · [Verification & Benchmarks](#7-formal-verification--verified-benchmarks) · [CLI & Gates](#8-cli-reference--quality-gates) · [Docs & Layout](#9-documentation-layout--history)
 
 </div>
 
@@ -23,11 +23,11 @@
 
 ---
 
-## 1. What's New in `v3.5.0`
+## 1. What's New in `v3.5` (`v3.5.1`)
 
 | Pillar | What Changed | Switches & Entry Points |
 |---|---|---|
-| **Normative Harbor Recording & DAG-Hole Completion** | Optional, default-on `Harbor 1.0` + `ATIF v2` archival in an independent directory: mandatory per-task user prompt for cold storage (`local` / `cf` Cloudflare R2 / `ssh` / `off`), immutable original blueprint + verbatim full `rawsessions/`, per-item agent/subagent binding, and automated DAG task-hole detection & capsule reconstruction (e.g. `b3e-math` cross-branch lemma inspirations). | `B3_HARBOR=on\|off` (default `on`) · `core/harbor.md` · `bin/b3ehive harbor` · [docs/harbor.md](docs/harbor.md) |
+| **Post-Training-Ready Harbor 1.0 & DAG-Hole Completion (`v3.5.1`)** | Optional, default-on `Harbor 1.0` + lossless `ATIF v2` archival in an independent directory: mandatory per-task cold-storage ask (`local` / `cf` / `ssh` / `off`), sectioned Harbor 1.0 `task.toml` (`[metadata]`, `[agent]`, `[environment]`, `[verifier]`), lossless Antigravity/Codex/OpenAI ATIF normalization (`reasoning_content`, structured `tool_calls`, paired `observation.results`, token metrics), problem-granularity DAG-hole reconstruction, `--strict-posttrain` validation, and `export-sft` OpenAI JSONL export. | `B3_HARBOR=on\|off` (default `on`) · `core/harbor.md` · `bin/b3ehive harbor` · [docs/harbor.md](docs/harbor.md) |
 | **Unified Multi-Round RSI = Macro-NGP (`6:3:1`) + PERFITRSI + RaisinLang** | Cleanly merges `ngp-boost` and `rsi` into one switchable engine: **Macro-NGP `6 good / 3 bad / 1 weird`** + MAD-guarded Huberized robust advantage (`[-3.5, +3.5]`) + 3-anchor repulsion; **PERFITRSI v0.13.0** exact statistical review gate (Clopper-Pearson Bonferroni CI, Hoeffding bound, telescoping $\alpha/(i(i+1))$ spending, zero-loss `(required, control)` early-stopping screen, single-unblind holdout lock); and a Ring-0 **RaisinLang (`.rsn`)** native kernel (`12` `RaisinTT` theorems, `1.39e-17` parity vs Python). | `B3_MACRO_NGP` · `B3_RSI_GATE` · `B3_EXACT_EARLY_STOP` · `B3_RAISIN_ENGINE=auto\|raisin\|python\|off` · `bin/b3ehive optimize rsi-*` · [docs/rsi-and-macro-ngp.md](docs/rsi-and-macro-ngp.md) |
 | **Reorganized Docs & Hardened Verification** | Streamlined bilingual `README` and docs index, `bin/b3ehive verify-raisin` added to `scripts/check_all.sh`, `evals/rsi_gate_check.py` Law-7 bridge, optional durable PERFITRSI `looper` substrate, and `77` passing unit tests + `35` policy scenarios. | `bin/b3ehive verify-raisin` · `scripts/check_all.sh` |
 
@@ -183,7 +183,7 @@ bin/b3ehive optimize rsi-study-lock --registry study.json --action register --st
 
 ## 6. Normative Harbor Recording & DAG-Hole Reconstruction
 
-`b3ehive v3.5.0` ships a switchable, default-on **Harbor (`Harbor 1.0` + `ATIF v2`)** engine (`bin/b3ehive harbor`, [full guide](docs/harbor.md)):
+`b3ehive v3.5.1` ships a switchable, default-on **Harbor (`Harbor 1.0` + lossless `ATIF v2`)** engine (`bin/b3ehive harbor`, [full guide](docs/harbor.md)):
 
 | Rule | Policy |
 |---|---|
@@ -196,10 +196,11 @@ bin/b3ehive optimize rsi-study-lock --registry study.json --action register --st
 ```bash
 bin/b3ehive harbor init --task-id run_01 --harbor-dir ./harbor/run_01 --storage local --blueprint BLUEPRINT.md
 bin/b3ehive harbor record-session --harbor-dir ./harbor/run_01 --session-id s1 --item-id ITEM-1 --transcript raw.jsonl
-bin/b3ehive harbor record-item --harbor-dir ./harbor/run_01 --item-id ITEM-1 --agent-session s1 --oracle-cmd "make test"
+bin/b3ehive harbor record-item --harbor-dir ./harbor/run_01 --item-id ITEM-1 --agent-session s1 --workspace-dir ./ws --dockerfile-file ./Dockerfile --solution-file ./sol.patch --test-script ./verify.py
 bin/b3ehive harbor audit-holes --harbor-dir ./harbor/run_01
 bin/b3ehive harbor materialize --harbor-dir ./harbor/run_01
-bin/b3ehive harbor validate --harbor-dir ./harbor/run_01
+bin/b3ehive harbor validate --harbor-dir ./harbor/run_01 --strict-posttrain
+bin/b3ehive harbor export-sft --harbor-dir ./harbor/run_01 --out ./harbor/run_01.sft.jsonl --mask-path-prefix /Users/me
 bin/b3ehive harbor archive --harbor-dir ./harbor/run_01 --storage cf --dest r2://my-bucket/harbor --dry-run
 ```
 
@@ -234,10 +235,10 @@ Answer-free (`no_answer` / `with_boolean_answer`) campaigns using standard axiom
 
 | Command | Purpose |
 |---|---|
-| `bin/b3ehive --version` | Print installed release version (`3.5.0`). |
+| `bin/b3ehive --version` | Print installed release version (`3.5.1`). |
 | `bin/b3ehive compete --question-type TYPE [--mock] "task"` | Run a bounded proposal competition (`B3EHIVE_AGENT_RUNNER` or `--mock`). |
 | `bin/b3ehive optimize <ngp-*\|rsi-*\|rubric-*\|blind-*>` | Run Macro-NGP `6:3:1`, PERFITRSI gates/early-stop/study-lock, rubric (`linear`/`well-v1`), or blind-review helpers. |
-| `bin/b3ehive harbor <prompt-storage\|init\|record-session\|record-item\|audit-holes\|materialize\|validate\|archive\|status>` | Record, audit DAG holes, reconstruct Harbor 1.0 + ATIF v2 capsules, validate, and archive to `local` / `cf` / `ssh`. |
+| `bin/b3ehive harbor <prompt-storage\|init\|record-session\|record-item\|audit-holes\|materialize\|validate\|export-sft\|archive\|status>` | Record, audit DAG holes, reconstruct post-training-ready Harbor 1.0 + ATIF v2 capsules, validate (`--strict-posttrain`), export SFT JSONL, and archive to `local` / `cf` / `ssh`. |
 | `bin/b3ehive validate <stack\|boundaries\|export-ir> MANIFEST` | Validate multi-layer blueprint stacks, boundaries, empirical LOC, and export canonical JSON IR. |
 | `bin/b3ehive gantt MANIFEST [--check]` | Render or verify read-only same-name `*_Gantt.md` projections. |
 | `bin/b3ehive verify-lean <stack\|oracle\|self-check>` | Certify a blueprint stack or Lean oracle via `formal/b3elean/` + `leanchecker`. |
@@ -274,6 +275,15 @@ docs/                 Paired English & Simplified Chinese manuals + research dos
 ```
 
 ### Release History
+
+<details>
+<summary><b>v3.5.1 — Post-Training-Ready Harbor 1.0 (`task.toml` sections, lossless Antigravity/Codex/OpenAI ATIF v2, `--strict-posttrain`, `export-sft`)</b></summary>
+
+- Upgraded `scripts/harbor_recorder.py` and `core/harbor.md` to emit official sectioned Harbor 1.0 `task.toml` (`version = "1.0"`, `[metadata]`, `[agent]`, `[environment]`, `[verifier]`) and accept `--task-kind`, `--dockerfile-file`, `--cpus`, `--memory`, `--storage-size`, and `--verifier-timeout-sec` at problem granularity.
+- Upgraded `record-session` to losslessly normalize Antigravity, Codex rollout JSONL, and OpenAI JSONL transcripts into strict ATIF v2 (`reasoning_content`, structured `tool_calls`, paired `observation.results`, `prompt`/`completion`/`cached` token metrics) while keeping `raw_transcript.jsonl` byte-identical.
+- Added `harbor validate --strict-posttrain` (blocks placeholder workspaces and stub `solve.sh`/`test.sh`) and `harbor export-sft` (path-sanitized, task-kind-filtered OpenAI Chat/Tool-Call SFT JSONL export).
+
+</details>
 
 <details>
 <summary><b>v3.5.0 — Normative Harbor Recording (DAG-Hole Reconstruction), Unified Macro-NGP (6:3:1) + PERFITRSI + RaisinLang RSI, Reorganized Docs</b></summary>

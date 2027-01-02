@@ -78,7 +78,16 @@ isolated replay agent lacks that prerequisite context.
 - Stages read-only prerequisite references under `capsules/<id>/environment/context/` (copied to `/app/context/` in `Dockerfile`, never leaking `solution/` or `tests/`).
 - Stitches a causally continuous `ATIF-v2` trajectory linking grafted upstream discovery steps (by `source_session_id` + SHA-256) ahead of the item's execution trace.
 
-## 4. Cold Storage Export (`local` / `cf` / `ssh`)
+## 4. Post-Training Readiness (Harbor 1.0 RL & ATIF SFT)
+
+To ensure materialized Harbor archives plug directly into downstream RL (`harbor run`, SkyRL, NeMo Gym) and SFT pipelines without lossy glue code:
+
+- **Sectioned Harbor 1.0 `task.toml`**: every capsule emits `version = "1.0"` with `[metadata]`, `[agent]`, `[environment]`, and `[verifier]` blocks (enforced by `validate`).
+- **Buildable environments & real verifiers**: pass `--workspace-dir`, `--dockerfile-file` (referencing real or pre-baked runtime images), `--solution-file`, and `--test-script` (verifying inside `/app/workspace`, never checking host-only receipt paths). Run `bin/b3ehive harbor validate --harbor-dir <DIR> --strict-posttrain` to fail closed on placeholder `README.txt` workspaces or stub `solve.sh`/`test.sh` scaffolds.
+- **Lossless ATIF normalization**: `record-session` normalizes Antigravity (`created_at`, `thinking`, `MODEL`, `type: GENERIC` tool outputs, JSON-stringified args, top-level token counts), Codex rollout JSONL (`response_item`, `function_call`, `function_call_output`, `reasoning`), and OpenAI JSONL into strict ATIF (`source ∈ {system,user,agent}`, `reasoning_content`, structured `tool_calls`, paired `observation.results`, and `prompt`/`completion`/`cached` token metrics) while keeping `raw_transcript.jsonl` byte-identical.
+- **Direct SFT export**: `bin/b3ehive harbor export-sft --harbor-dir <DIR> --out sft.jsonl --exclude-task-kind formalization_bug_disproof --mask-path-prefix /Users/me/work` exports filtered, path-sanitized OpenAI Chat/Tool-Call JSONL. Never train on public evaluation benchmarks you still intend to evaluate on.
+
+## 5. Cold Storage Export (`local` / `cf` / `ssh`)
 
 ```bash
 # Local standalone archive

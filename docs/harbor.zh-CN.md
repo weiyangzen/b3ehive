@@ -75,7 +75,16 @@
 - 将只读前置引理签名或上下文置入 `capsules/<id>/environment/context/`（映射到 `/app/context/`），严禁将 `solution/` 或 `tests/` 渗入 `environment/`。
 - 在 `trajectories/trajectory.json` 中把上游灵感步骤（附原始 `source_session_id` 与 SHA-256 锚点）与当前 item 执行轨迹拼接为连续的 `ATIF-v2` 轨迹，并落盘 `hole_reconstruction.json`。
 
-## 4. 冷存导出（`local` / `cf` / `ssh`）
+## 4. 后训练规范落地要求（Harbor 1.0 RL 与 ATIF SFT）
+
+为确保归档的 Harbor 胶囊可直接对接 `laude-institute/harbor`、SkyRL、NeMo Gym 等容器化 RL 评测/训练框架及 SFT 管线：
+
+- **标准分段 `task.toml`（Harbor 1.0）**：每个胶囊强制输出 `version = "1.0"` 与 `[metadata]`、`[agent]`、`[environment]`、`[verifier]` 四大配置段（由 `validate` 机械门禁强制检查）。
+- **逐题独立且可构建/可验证**：多题或榜单战役须按单题粒度落胶囊，传入真实 `--workspace-dir`、`--dockerfile-file`、`--solution-file`、`--test-script`（在 `/app/workspace` 内实跑编译器/测试套件，严禁依赖宿主机路径或仅检查宿主机 receipt）。对后训练数据集须通过 `bin/b3ehive harbor validate --harbor-dir <DIR> --strict-posttrain`，自动拦截 `README.txt` 占位工作区与 `echo`/`true` 桩脚本。
+- **无损 ATIF 轨迹规范化**：`record-session` 保持 `raw_transcript.jsonl` 逐字节不可变，同时自动兼容 Antigravity（`created_at`、`thinking`、`MODEL`、`type: GENERIC` 工具返回、字符串化参数、顶层 token 统计）、Codex rollout JSONL（`response_item` / `function_call` / `function_call_output` / `reasoning`）及 OpenAI JSONL，无损映射为标准 ATIF（`source ∈ {system,user,agent}`、`reasoning_content`、结构化 `tool_calls`、配对 `observation.results` 及 `prompt`/`completion`/`cached` token 汇总）。
+- **一键 SFT 导出**：支持 `bin/b3ehive harbor export-sft --harbor-dir <DIR> --out sft.jsonl --exclude-task-kind formalization_bug_disproof --mask-path-prefix /Users/...`，导出带路径脱敏与任务类型过滤的 OpenAI Chat/Tool-Call 训练语料（注意评测集防污染红线）。
+
+## 5. 冷存导出（`local` / `cf` / `ssh`）
 
 ```bash
 # 本机独立目录冷存

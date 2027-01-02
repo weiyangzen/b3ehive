@@ -2,7 +2,7 @@
   "name": "b3ehive",
   "slug": "b3ehive",
   "displayName": "b3ehive - Five Core Swarm Skills + Harbor + Unified Macro-NGP/PERFITRSI + b3e-math",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "description": "Five portable core agent swarm skills (compete, execution, learn, optimization with Macro-NGP 6:3:1 + PERFITRSI + RaisinLang RSI, looper), optional normative Harbor recorder with DAG-hole reconstruction, and two bundled b3e-math Lean 4 companion skills across nine agent platforms.",
   "author": "weiyangzen",
   "license": "LicenseRef-MITNC-1.0",

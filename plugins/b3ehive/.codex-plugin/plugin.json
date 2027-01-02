@@ -1,6 +1,6 @@
 {
   "name": "b3ehive",
-  "version": "3.5.0+codex.20261230140000",
+  "version": "3.5.1+codex.20270102150500",
   "description": "Five compact core swarm skills + optional normative Harbor recorder (DAG-hole reconstruction) + unified Macro-NGP 6:3:1 / PERFITRSI / RaisinLang RSI engine + two bundled b3e-math Lean 4 companion skills.",
   "author": {
     "name": "Weiyang",

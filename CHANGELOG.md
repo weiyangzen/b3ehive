@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.5.1 — 2027-01-02
+
+- **Post-Training-Ready Harbor 1.0 & Lossless ATIF v2 Upgrade (`scripts/harbor_recorder.py`, `core/harbor.md`, `docs/harbor{,.zh-CN}.md`)**:
+  - **Official Sectioned Harbor 1.0 `task.toml`**: every materialized capsule emits `version = "1.0"` with `[metadata]`, `[agent]`, `[environment]`, and `[verifier]` blocks (enforced by `harbor validate`), plus problem-granularity `record-item` flags (`--task-kind`, `--dockerfile-file`, `--cpus`, `--memory`, `--storage-size`, `--verifier-timeout-sec`).
+  - **Lossless Multi-Platform ATIF v2 Normalization**: `record-session` preserves `raw_transcript.jsonl` byte-identically while normalizing Antigravity (`created_at`, `thinking`, `MODEL`, `type: GENERIC` tool outputs, JSON-stringified arguments, top-level token counts), Codex rollout JSONL (`response_item`, `function_call`, `function_call_output`, `reasoning`), and OpenAI JSONL into strict ATIF (`source ∈ {system,user,agent}`, `reasoning_content`, structured `tool_calls`, paired `observation.results`, and `prompt`/`completion`/`cached` token metrics).
+  - **Strict Post-Training Gate & Direct SFT Export**: added `bin/b3ehive harbor validate --strict-posttrain` (rejects placeholder `README.txt` workspaces and stub `solve.sh`/`test.sh` scaffolds in accepted capsules) and `bin/b3ehive harbor export-sft` (exports filtered, path-sanitized OpenAI Chat/Tool-Call SFT JSONL with `--exclude-task-kind`, `--min-reward`, and `--mask-path-prefix`).
+  - Expanded `tests/test_harbor.py` to cover lossless Antigravity + Codex ATIF normalization, sectioned Harbor 1.0 `task.toml`, `--strict-posttrain`, and `export-sft` filtering/masking; synced `core/harbor.md` across all 7 skills and `plugins/b3ehive/`.
+
 ## 3.5.0 — 2026-12-30
 
 - **Optional Normative Harbor Recording & DAG-Hole Reconstruction (`B3_HARBOR=on|off`, default `on`)**:
